@@ -1,0 +1,31 @@
+name: Research
+description: Resolve an engineering unknown with evidence
+title: "[Research]: "
+labels: ["research"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question to resolve
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and constraints
+      description: Include budget, space, compatibility, safety, and maintenance considerations.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Evidence and authoritative sources
+      description: Prefer manufacturer documentation and authoritative references; distinguish fact from assumption.
+    validations:
+      required: false
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Decision impact and acceptance criteria
+    validations:
+      required: true

@@ -1,0 +1,15 @@
+# Local secrets and device-specific configuration
+secrets.yaml
+*.secrets.yaml
+.env
+.env.*
+!.env.example
+
+# Local development artifacts
+.venv/
+__pycache__/
+.pytest_cache/
+.pio/
+build/
+dist/
+.DS_Store
