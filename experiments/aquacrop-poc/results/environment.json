@@ -1,0 +1,9 @@
+{
+  "python": "3.12.16 (main, Oct 26 2026, 14:10:56) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.22631-SP0",
+  "aquacrop": "3.1.2",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "weather_sha256": "5da8ee184e107ba1e37a842ec024987c042fb715463dcbcb5d591c3e2b701ccd",
+  "scenarios_sha256": "8c1f8ffdc5dabacb8c043b47bab5fc47826c8106f9d71324623ce316e3fc6416"
+}

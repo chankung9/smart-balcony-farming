@@ -1,0 +1,32 @@
+{
+  "scenario": "no_irrigation",
+  "configuration": {
+    "irrigation_method": 0
+  },
+  "days": 90,
+  "native_rows": 91,
+  "excluded_padding_rows": 1,
+  "initial_storage_mm": 264.0000000000001,
+  "profile_depth_m": 1.2,
+  "crop_calendar_type": 1,
+  "crop_maturity_cd": 110.0,
+  "crop_mature": false,
+  "crop_dead": false,
+  "harvest_rows": 0,
+  "water_balance_max_abs_residual_mm": 8.837375276016246e-14,
+  "water_balance_cumulative_residual_mm": 6.637190796965342e-13,
+  "theta_min": 0.05,
+  "theta_max": 0.22000000000000006,
+  "rain_mm": 7.1,
+  "irrigation_mm": 0.0,
+  "et_mm": 117.32034844910581,
+  "runoff_mm": 0.0,
+  "deep_percolation_mm": 0.0,
+  "final_profile_theta": 0.12814970962574582,
+  "mean_transpiration_deficit_fraction": 0.3327763422086399,
+  "final_biomass_t_ha": 2.4419019235148927,
+  "current_dry_yield_t_ha": 1.2542257249735935,
+  "max_temperature_c": 39.0,
+  "days_above_pollination_heat_threshold": 0,
+  "pollination_heat_threshold_c": 40.0
+}

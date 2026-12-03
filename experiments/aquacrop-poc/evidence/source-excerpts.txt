@@ -1,0 +1,91 @@
+
+### entities/crop.py
+105:         self.YldWC = 0
+106:         self.GDDmethod = 2  # Growing degree day calculation method
+107:         self.Tbase = (
+108:             8  # Base temperature (degC) below which growth does not progress
+109:         )
+110:         self.Tupp = 30  # Upper temperature (degC) above which crop development no longer increases
+111:         self.PolHeatStress = (
+112:             1  # Pollination affected by heat stress (0 = No, 1 = Yes)
+113:         )
+114:         self.Tmax_up = 40  # Maximum air temperature (degC) above which pollination begins to fail
+115:         self.Tmax_lo = 45  # Maximum air temperature (degC) at which pollination completely fails
+116:         self.PolColdStress = (
+117:             1  # Pollination affected by cold stress (0 = No, 1 = Yes)
+118:         )
+119:         self.Tmin_up = 10  # Minimum air temperature (degC) below which pollination begins to fail
+120:         self.Tmin_lo = 5  # Minimum air temperature (degC) at which pollination completely fails
+
+### solution/temperature_stress.py
+46:     """
+47: 
+48:     ## Calculate temperature stress coefficients affecting crop pollination ##
+49:     # Get parameters for logistic curve
+50:     KsPol_up = 1
+51:     KsPol_lo = 0.001
+52: 
+53:     # Kst = Kst()
+54: 
+55:     # Calculate effects of heat stress on pollination
+56:     if Crop.PolHeatStress == 0:
+57:         # No heat stress effects on pollination
+58:         Kst_PolH = 1
+59:     elif Crop.PolHeatStress == 1:
+60:         # Pollination affected by heat stress
+61:         if temp_max <= Crop.Tmax_lo:
+62:             Kst_PolH = 1
+63:         elif temp_max >= Crop.Tmax_up:
+64:             Kst_PolH = 0
+65:         else:
+66:             Trel = (temp_max - Crop.Tmax_lo) / (Crop.Tmax_up - Crop.Tmax_lo)
+67:             Kst_PolH = (KsPol_up * KsPol_lo) / (
+68:                 KsPol_lo + (KsPol_up - KsPol_lo) * np.exp(-Crop.fshape_b * (1 - Trel))
+69:             )
+70: 
+71:     # Calculate effects of cold stress on pollination
+72:     if Crop.PolColdStress == 0:
+73:         # No cold stress effects on pollination
+74:         Kst_PolC = 1
+75:     elif Crop.PolColdStress == 1:
+76:         # Pollination affected by cold stress
+
+### timestep/check_if_model_is_finished.py
+30: 
+31: 
+32:     """
+33: 
+34:     # Check if current time-step is the last
+35:     current_time = step_end_time
+36:     if current_time < simulation_end_date:
+37:         model_is_finished = False
+38:     elif current_time >= simulation_end_date:
+39:         model_is_finished = True
+40: 
+41:     # Check if at the end of last growing season ##
+42:     # Allow model to exit early if crop has reached maturity or died, and in
+43:     # the last simulated growing season
+44:     if (harvest_flag is True) and (season_counter == n_seasons - 1):
+45:         model_is_finished = True
+46: 
+47:     return model_is_finished
+
+### timestep/run_single_timestep.py
+390:         NewCond.canopy_cover,
+391:         NewCond.cc_prev,
+392:         NewCond.ccx_w,
+393:         crop,
+394:         growing_season,
+395:     )
+396: 
+397:     # 16. Biomass accumulation
+398:     (NewCond.biomass, NewCond.biomass_ns) = biomass_accumulation(
+399:         crop,
+400:         NewCond.dap,
+401:         NewCond.delayed_cds,
+402:         NewCond.hi_ref,
+403:         NewCond.pct_lag_phase,
+404:         NewCond.biomass,
+405:         NewCond.biomass_ns,
+406:         Tr,
+407:         TrPot_NS,

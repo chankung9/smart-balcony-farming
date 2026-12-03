@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "./.venv/Scripts/python.exe",
+    "-m",
+    "pytest",
+    "-q",
+    "-ra",
+    "-p",
+    "no:cacheprovider",
+    "tests",
+    "--junitxml=evidence/tests.xml"
+  ],
+  "cwd": "C:\\Users\\PC\\Documents\\ChatGPT\\smart-balcony-farming\\experiments\\aquacrop-poc",
+  "started_utc": "2026-12-03T10:28:03.930251+00:00",
+  "finished_utc": "2026-12-03T10:28:05.741296+00:00",
+  "exit_code": 0
+}

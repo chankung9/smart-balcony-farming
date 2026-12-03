@@ -1,0 +1,15 @@
+{
+  "start": "1979/05/01",
+  "days": 90,
+  "crop": "Tomato",
+  "soil": "SandyLoam",
+  "initial_water": "FC",
+  "weather_file": "tunis_climate.txt",
+  "scenarios": {
+    "baseline": {"irrigation_method": 1, "soil_moisture_targets": [70, 70, 70, 70]},
+    "no_irrigation": {"irrigation_method": 0},
+    "scheduled_irrigation": {"irrigation_method": 3, "interval_days": 7, "depth_mm": 20},
+    "water_stress": {"irrigation_method": 0, "precipitation_multiplier": 0},
+    "high_temperature": {"irrigation_method": 1, "soil_moisture_targets": [70, 70, 70, 70], "temperature_offset_c": 6}
+  }
+}

@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "C:\Users\PC\Documents\ChatGPT\smart-balcony-farming\experiments\aquacrop-poc\run.py", line 160, in <module>
+    main()
+  File "C:\Users\PC\Documents\ChatGPT\smart-balcony-farming\experiments\aquacrop-poc\run.py", line 147, in main
+    metadata = [run_scenario(name, config, settings, weather, args.output / name)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\PC\Documents\ChatGPT\smart-balcony-farming\experiments\aquacrop-poc\run.py", line 92, in run_scenario
+    raise RuntimeError('Simulation did not execute every requested calendar day')
+RuntimeError: Simulation did not execute every requested calendar day

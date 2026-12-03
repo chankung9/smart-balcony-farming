@@ -1,0 +1,110 @@
+{
+  "soil_water_content": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 0.1686301580987276,
+    "unit": "m3/m3",
+    "provider_ids": [
+      "aquacrop-3.1.2:no_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "irrigation_depth": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 0.0,
+    "unit": "mm",
+    "provider_ids": [
+      "aquacrop-3.1.2:no_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "evapotranspiration": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 1.303559427212287,
+    "unit": "mm",
+    "provider_ids": [
+      "aquacrop-3.1.2:no_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "transpiration_deficit_fraction": {
+    "count": 90,
+    "valid_count": 87,
+    "mean": 0.3327763422086399,
+    "unit": "1",
+    "provider_ids": [
+      "aquacrop-3.1.2:no_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 87,
+      "missing": 3,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "biomass": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 1.2287999821955802,
+    "unit": "t/ha",
+    "provider_ids": [
+      "aquacrop-3.1.2:no_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "dry_yield": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 0.31561247326090763,
+    "unit": "t/ha",
+    "provider_ids": [
+      "aquacrop-3.1.2:no_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  }
+}

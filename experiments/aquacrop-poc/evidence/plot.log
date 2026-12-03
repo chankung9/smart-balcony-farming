@@ -1,0 +1,17 @@
+mkdir -p failed for path C:\Users\PC\AppData\Local\matplotlib: [WinError 5] Access is denied: 'C:\\Users\\PC\\AppData\\Local\\matplotlib'
+Matplotlib created a temporary cache directory at C:\Users\PC\AppData\Local\Temp\matplotlib-my3crhdw because there was an issue with the default path (C:\Users\PC\AppData\Local\matplotlib); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+Could not save font_manager cache [Errno 13] Permission denied: 'C:\\Users\\PC\\AppData\\Local\\Temp\\matplotlib-my3crhdw\\fontlist-v3.11.0.json.matplotlib-lock'
+C:\Users\PC\Documents\ChatGPT\smart-balcony-farming\experiments\aquacrop-poc\evidence\comparison.png
+Exception ignored in atexit callback: <function rmtree at 0x000001748525A660>
+Traceback (most recent call last):
+  File "C:\Users\PC\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\shutil.py", line 788, in rmtree
+    return _rmtree_unsafe(path, onexc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\PC\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\shutil.py", line 623, in _rmtree_unsafe
+    for dirpath, dirnames, filenames in results:
+                                        ^^^^^^^
+  File "<frozen os>", line 370, in walk
+  File "C:\Users\PC\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\shutil.py", line 621, in onerror
+    onexc(os.scandir, err.filename, err)
+  File "<frozen os>", line 367, in walk
+PermissionError: [WinError 5] Access is denied: 'C:\\Users\\PC\\AppData\\Local\\Temp\\matplotlib-my3crhdw'

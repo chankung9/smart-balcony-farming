@@ -1,0 +1,55 @@
+Python: 3.12.16 (main, Oct 26 2026, 14:10:56) [MSC v.1944 64 bit (AMD64)] Platform: Windows-11-10.0.22631-SP0
+AquaCrop: 3.1.2
+Requires-Python ['>=3.10']
+License ['Apache-2.0']
+License-Expression None
+Requires-Dist ['numpy>=1.22.0', 'pandas>=2.0.0', 'tqdm>=4.65.0', 'matplotlib>=1.2.0', 'seaborn>=0.13.0']
+run_model: (self, num_steps: int = 1, till_termination: bool = False, initialize_model: bool = True, process_outputs: bool = False) -> bool
+public getters: ['get_additional_information', 'get_crop_growth', 'get_simulation_results', 'get_water_flux', 'get_water_storage']
+soil profile:     Comp  Layer   dz  dzsum  zBot  z_top  zMid  th_dry  th_wp  th_fc  th_s    Ksat  penetrability  tau
+0      0    1.0  0.1    0.1   0.1    0.0  0.05    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+1      1    1.0  0.1    0.2   0.2    0.1  0.15    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+2      2    1.0  0.1    0.3   0.3    0.2  0.25    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+3      3    1.0  0.1    0.4   0.4    0.3  0.35    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+4      4    1.0  0.1    0.5   0.5    0.4  0.45    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+5      5    1.0  0.1    0.6   0.6    0.5  0.55    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+6      6    1.0  0.1    0.7   0.7    0.6  0.65    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+7      7    1.0  0.1    0.8   0.8    0.7  0.75    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+8      8    1.0  0.1    0.9   0.9    0.8  0.85    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+9      9    1.0  0.1    1.0   1.0    0.9  0.95    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+10    10    1.0  0.1    1.1   1.1    1.0  1.05    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+11    11    1.0  0.1    1.2   1.2    1.1  1.15    0.05    0.1   0.22  0.41  1200.0          100.0  1.0
+crop: {'Name': 'Tomato', 'fshape_b': 13.8135, 'PctZmin': 70, 'fshape_ex': -6, 'ETadj': 1.0, 'ET0dorm': 0, 'Aer': 5.0, 'LagAer': 3, 'beta': 12, 'a_Tr': 1, 'GermThr': 0.2, 'CCmin': 0.05, 'MaxFlowPct': 33.333333333333336, 'HIini': 0.01, 'bsted': 0.000138, 'bface': 0.001165, 'CropType': 3, 'PlantMethod': 0.0, 'CalendarType': 1, 'SwitchGDD': 0, 'SwitchGDDType': 'mean', 'EmergenceCD': 4.0, 'Canopy10PctCD': 0, 'MaxRootingCD': 55.0, 'SenescenceCD': 91.0, 'MaturityCD': 110.0, 'MaxCanopyCD': 0, 'CanopyDevEndCD': 0, 'HIstartCD': 34.0, 'HIendCD': 0, 'YldFormCD': 58.0, 'Emergence': -9.0, 'MaxRooting': -9.0, 'Senescence': -9.0, 'Maturity': -9.0, 'HIstart': -9.0, 'Flowering': -9.0, 'YldForm': -9.0, 'HIend': 0, 'MaxCanopy': 0, 'CanopyDevEnd': 0, 'Canopy10Pct': 0, 'YldWC': 5, 'GDDmethod': 3, 'Tbase': 7.0, 'Tupp': 28.0, 'PolHeatStress': 1, 'Tmax_up': 40.0, 'Tmax_lo': 45.0, 'PolColdStress': 1, 'Tmin_up': 10.0, 'Tmin_lo': 5.0, 'TrColdStress': 0, 'GDD_up': -9.0, 'GDD_lo': 0, 'Zmin': 0.3, 'Zmax': 1.0, 'fshape_r': 1.5, 'SxTopQ': 0.048, 'SxBotQ': 0.012, 'SxTop': 0.054, 'SxBot': 0.006, 'SeedSize': 20.0, 'PlantPop': 33333.0, 'CCx': 0.75, 'CDC': -9.0, 'CGC': -9.0, 'CDC_CD': 0.07238, 'CGC_CD': 0.12286, 'Kcb': 1.1, 'fage': 0.15, 'WP': 18.0, 'WPy': 100.0, 'fsink': 0.5, 'HI0': 0.63, 'dHI_pre': 0.0, 'a_HI': -9.0, 'b_HI': 3.0, 'dHI0': 15.0, 'Determinant': 0.0, 'exc': 100.0, 'p_up': array([0.15, 0.5 , 0.7 , 0.92]), 'p_lo': array([0.55, 1.  , 1.  , 1.  ]), 'fshape_w': array([3., 3., 3., 1.]), 'CC0': 0.0066666, 'HIGC': 0.0, 'tLinSwitch': 0, 'dHILinear': 0.0, 'fCO2': 0.0, 'FloweringCD': 42.0, 'FloweringEnd': 0.0, 'fshape_w1': 3.0, 'fshape_w2': 3.0, 'fshape_w3': 3.0, 'fshape_w4': 1, 'p_lo1': 0.55, 'p_lo2': 1, 'p_lo3': 1, 'p_lo4': 1, 'p_up1': 0.15, 'p_up2': 0.5, 'p_up3': 0.7, 'p_up4': 0.92, 'planting_date': '05/01', 'harvest_date': None}
+
+ water_storage (90, 15) ['time_step_counter', 'growing_season', 'dap', 'th1', 'th2', 'th3', 'th4', 'th5', 'th6', 'th7', 'th8', 'th9', 'th10', 'th11', 'th12']
+ time_step_counter  growing_season  dap      th1  th2  th3  th4  th5  th6  th7  th8  th9  th10  th11  th12
+               0.0             1.0  1.0 0.208886 0.22 0.22 0.22 0.22 0.22 0.22 0.22 0.22  0.22  0.22  0.22
+               1.0             1.0  2.0 0.174992 0.22 0.22 0.22 0.22 0.22 0.22 0.22 0.22  0.22  0.22  0.22
+ time_step_counter  growing_season  dap      th1      th2      th3      th4  th5  th6  th7  th8  th9  th10  th11  th12
+              88.0             1.0 89.0 0.093728 0.154141 0.095454 0.192717 0.22 0.22 0.22 0.22 0.22  0.22  0.22  0.22
+               0.0             0.0  0.0 0.000000 0.000000 0.000000 0.000000 0.00 0.00 0.00 0.00 0.00  0.00  0.00  0.00
+
+ water_flux (90, 17) ['time_step_counter', 'season_counter', 'dap', 'Wr', 'z_gw', 'surface_storage', 'IrrDay', 'Infl', 'Runoff', 'DeepPerc', 'TileDrain', 'CR', 'GwIn', 'Es', 'EsPot', 'Tr', 'TrPot']
+ time_step_counter  season_counter  dap    Wr  z_gw  surface_storage  IrrDay  Infl  Runoff  DeepPerc  TileDrain  CR  GwIn       Es  EsPot  Tr  TrPot
+               0.0             0.0  1.0 64.89   NaN              0.0     0.0   2.4     0.0       0.0        0.0 0.0   0.0 3.511425   3.63 0.0    0.0
+               1.0             0.0  2.0 61.50   NaN              0.0     0.0   0.0     0.0       0.0        0.0 0.0   0.0 3.389326   5.39 0.0    0.0
+ time_step_counter  season_counter  dap    Wr  z_gw  surface_storage  IrrDay  Infl  Runoff  DeepPerc  TileDrain  CR  GwIn       Es    EsPot      Tr   TrPot
+              88.0             0.0 89.0 185.6   NaN              0.0     0.0   0.0     0.0       0.0        0.0 0.0   0.0 0.885624 0.885624 5.05355 5.05355
+               0.0             0.0  0.0   0.0   0.0              0.0     0.0   0.0     0.0       0.0        0.0 0.0   0.0 0.000000 0.000000 0.00000 0.00000
+
+ crop_growth (90, 15) ['time_step_counter', 'season_counter', 'dap', 'gdd', 'gdd_cum', 'z_root', 'canopy_cover', 'canopy_cover_ns', 'biomass', 'biomass_ns', 'harvest_index', 'harvest_index_adj', 'DryYield', 'FreshYield', 'YieldPot']
+ time_step_counter  season_counter  dap  gdd  gdd_cum  z_root  canopy_cover  canopy_cover_ns  biomass  biomass_ns  harvest_index  harvest_index_adj  DryYield  FreshYield  YieldPot
+               0.0             0.0  1.0  7.5      7.5     0.3           0.0              0.0      0.0         0.0            0.0                0.0       0.0         0.0       0.0
+               1.0             0.0  2.0 10.0     17.5     0.3           0.0              0.0      0.0         0.0            0.0                0.0       0.0         0.0       0.0
+ time_step_counter  season_counter  dap  gdd  gdd_cum  z_root  canopy_cover  canopy_cover_ns    biomass  biomass_ns  harvest_index  harvest_index_adj  DryYield  FreshYield  YieldPot
+              88.0             0.0 89.0 17.5   1307.0     1.0      0.749385         0.749385 861.926409  865.571973       0.577306           0.577306  4.975956   99.519114  4.997002
+               0.0             0.0  0.0  0.0      0.0     0.0      0.000000         0.000000   0.000000    0.000000       0.000000           0.000000  0.000000    0.000000  0.000000
+
+ final_stats (0, 8) ['Season', 'crop Type', 'Harvest Date (YYYY/MM/DD)', 'Harvest Date (Step)', 'Dry yield (tonne/ha)', 'Fresh yield (tonne/ha)', 'Yield potential (tonne/ha)', 'Seasonal irrigation (mm)']
+Empty DataFrame
+Columns: [Season, crop Type, Harvest Date (YYYY/MM/DD), Harvest Date (Step), Dry yield (tonne/ha), Fresh yield (tonne/ha), Yield potential (tonne/ha), Seasonal irrigation (mm)]
+Index: []
+Empty DataFrame
+Columns: [Season, crop Type, Harvest Date (YYYY/MM/DD), Harvest Date (Step), Dry yield (tonne/ha), Fresh yield (tonne/ha), Yield potential (tonne/ha), Seasonal irrigation (mm)]
+Index: []
+final crop_mature/dead: False False

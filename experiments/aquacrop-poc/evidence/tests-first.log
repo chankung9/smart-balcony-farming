@@ -1,0 +1,8 @@
+...........................................                              [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\_pytest\cacheprovider.py:475
+  C:\Users\PC\Documents\ChatGPT\smart-balcony-farming\experiments\aquacrop-poc\.venv\Lib\site-packages\_pytest\cacheprovider.py:475: PytestCacheWarning: could not create cache path C:\Users\PC\Documents\ChatGPT\smart-balcony-farming\experiments\aquacrop-poc\.pytest_cache\v\cache\nodeids: [WinError 5] Access is denied: 'C:\\Users\\PC\\Documents\\ChatGPT\\smart-balcony-farming\\experiments\\aquacrop-poc\\pytest-cache-files-1k1s8ko3'
+    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+43 passed, 1 warning in 1.45s

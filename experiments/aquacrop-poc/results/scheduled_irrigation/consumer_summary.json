@@ -1,0 +1,110 @@
+{
+  "soil_water_content": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 0.17705861977115162,
+    "unit": "m3/m3",
+    "provider_ids": [
+      "aquacrop-3.1.2:scheduled_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "irrigation_depth": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 2.888888888888889,
+    "unit": "mm",
+    "provider_ids": [
+      "aquacrop-3.1.2:scheduled_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "evapotranspiration": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 3.9644524446954046,
+    "unit": "mm",
+    "provider_ids": [
+      "aquacrop-3.1.2:scheduled_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "transpiration_deficit_fraction": {
+    "count": 90,
+    "valid_count": 87,
+    "mean": 0.19616910118530778,
+    "unit": "1",
+    "provider_ids": [
+      "aquacrop-3.1.2:scheduled_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 87,
+      "missing": 3,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "biomass": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 2.4315409514733903,
+    "unit": "t/ha",
+    "provider_ids": [
+      "aquacrop-3.1.2:scheduled_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "dry_yield": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 0.7221607942997975,
+    "unit": "t/ha",
+    "provider_ids": [
+      "aquacrop-3.1.2:scheduled_irrigation"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  }
+}

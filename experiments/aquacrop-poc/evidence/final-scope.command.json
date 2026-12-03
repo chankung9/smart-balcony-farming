@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "git",
+    "status",
+    "--short",
+    "--branch",
+    "--untracked-files=all"
+  ],
+  "cwd": "C:\\Users\\PC\\Documents\\ChatGPT\\smart-balcony-farming\\experiments\\aquacrop-poc",
+  "started_utc": "2026-12-03T10:31:57.613813+00:00",
+  "finished_utc": "2026-12-03T10:31:57.649107+00:00",
+  "exit_code": 0
+}

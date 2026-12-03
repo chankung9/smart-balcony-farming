@@ -1,0 +1,110 @@
+{
+  "soil_water_content": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 0.16879062432523426,
+    "unit": "m3/m3",
+    "provider_ids": [
+      "aquacrop-3.1.2:water_stress"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "irrigation_depth": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 0.0,
+    "unit": "mm",
+    "provider_ids": [
+      "aquacrop-3.1.2:water_stress"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "evapotranspiration": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 1.2202172347070905,
+    "unit": "mm",
+    "provider_ids": [
+      "aquacrop-3.1.2:water_stress"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "transpiration_deficit_fraction": {
+    "count": 90,
+    "valid_count": 87,
+    "mean": 0.3277150426900852,
+    "unit": "1",
+    "provider_ids": [
+      "aquacrop-3.1.2:water_stress"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 87,
+      "missing": 3,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "biomass": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 1.2207067969108276,
+    "unit": "t/ha",
+    "provider_ids": [
+      "aquacrop-3.1.2:water_stress"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  },
+  "dry_yield": {
+    "count": 90,
+    "valid_count": 90,
+    "mean": 0.31508751584606604,
+    "unit": "t/ha",
+    "provider_ids": [
+      "aquacrop-3.1.2:water_stress"
+    ],
+    "source_types": [
+      "simulation"
+    ],
+    "quality_counts": {
+      "valid": 90,
+      "missing": 0,
+      "invalid": 0,
+      "unsupported": 0
+    }
+  }
+}

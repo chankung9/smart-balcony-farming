@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "./.venv/Scripts/python.exe",
+    "run.py",
+    "--output",
+    "results-repeat"
+  ],
+  "cwd": "C:\\Users\\PC\\Documents\\ChatGPT\\smart-balcony-farming\\experiments\\aquacrop-poc",
+  "started_utc": "2026-12-03T10:27:07.294100+00:00",
+  "finished_utc": "2026-12-03T10:27:09.513950+00:00",
+  "exit_code": 0
+}
