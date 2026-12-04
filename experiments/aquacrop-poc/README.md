@@ -48,6 +48,28 @@ scratch. Compare regenerated results to the saved committed manifest as well as
 the independent repeat. Byte equality is tested on the documented Windows/Python
 environment; cross-platform byte equality is not claimed.
 
+Exact preparation commands, from the repository root (use a new destination):
+
+```powershell
+git clone --no-hardlinks --branch feature/aquacrop-poc . experiments/aquacrop-poc/.tmp/review
+cd experiments/aquacrop-poc/.tmp/review
+git rev-parse HEAD
+git status --porcelain
+cd experiments/aquacrop-poc
+New-Item -ItemType Directory .tmp
+Move-Item -LiteralPath results -Destination .tmp/committed-results
+Move-Item -LiteralPath evidence -Destination .tmp/committed-evidence
+# Now execute the Reproduce block above using the fresh environment.
+```
+
+After running, compare manifests and verify their files with:
+
+```powershell
+./.venv/Scripts/python.exe -c "import json,pathlib; a=json.loads(pathlib.Path('results/manifest.json').read_text()); b=json.loads(pathlib.Path('.tmp/committed-results/manifest.json').read_text()); assert a == b; print(len(a), 'committed artifact hashes reproduced')"
+```
+
+The complete pytest suite above verifies the actual bytes against both run manifests.
+
 Historical bootstrap, probe, failed-command and dependency-install logs are
 records of earlier execution, not simulation inputs or reproducible outputs.
 They are retained for traceability; fresh execution produces new timestamps and

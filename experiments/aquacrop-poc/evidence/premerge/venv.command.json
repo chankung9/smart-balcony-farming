@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "C:\\Users\\PC\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+    "-m",
+    "venv",
+    ".venv"
+  ],
+  "cwd": "C:\\Users\\PC\\Documents\\ChatGPT\\smart-balcony-farming\\experiments\\aquacrop-poc\\.tmp\\premerge-final\\experiments\\aquacrop-poc",
+  "started_utc": "2026-12-04T02:38:39.993277+00:00",
+  "finished_utc": "2026-12-04T02:38:46.252660+00:00",
+  "exit_code": 0
+}

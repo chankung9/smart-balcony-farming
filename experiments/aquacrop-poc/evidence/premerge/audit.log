@@ -1,0 +1,46 @@
+{
+  "note": "Direct function diagnostic, not a daily exported observation or physical measurement.",
+  "documented_onset_c": 40.0,
+  "documented_complete_failure_c": 45.0,
+  "tests": [
+    {
+      "maximum_temperature_c": 39,
+      "minimum_temperature_c": 20,
+      "native_pollination_heat_coefficient": 1.0
+    },
+    {
+      "maximum_temperature_c": 40,
+      "minimum_temperature_c": 20,
+      "native_pollination_heat_coefficient": 1.0
+    },
+    {
+      "maximum_temperature_c": 42.5,
+      "minimum_temperature_c": 20,
+      "native_pollination_heat_coefficient": 1.0
+    },
+    {
+      "maximum_temperature_c": 45,
+      "minimum_temperature_c": 20,
+      "native_pollination_heat_coefficient": 1.0
+    },
+    {
+      "maximum_temperature_c": 45.1,
+      "minimum_temperature_c": 20,
+      "native_pollination_heat_coefficient": 0.0
+    },
+    {
+      "maximum_temperature_c": 46,
+      "minimum_temperature_c": 20,
+      "native_pollination_heat_coefficient": 0.0
+    }
+  ],
+  "high_scenario_heat_days_dap_36_to_77": 6,
+  "finding": "At 42.5 C and 45 C the function returns 1 (no heat stress), contrary to crop parameter comments. No vendor patch applied."
+}
+{
+  "artifacts_compared": 84,
+  "all_equal": true,
+  "mismatches": [],
+  "first_manifest_sha256": "9fda0f3d32749d973d3e3f846a076e217f3ac273cc75566aec8b694e54ad8c89",
+  "repeat_manifest_sha256": "9fda0f3d32749d973d3e3f846a076e217f3ac273cc75566aec8b694e54ad8c89"
+}

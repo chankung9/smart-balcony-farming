@@ -1,0 +1,67 @@
+{
+  "reviewed_commit": "e0f5f1b8957a89bcf45ed5ec3dc4ed6cfc65a008",
+  "tracked_files": 167,
+  "tracked_bytes": 3329386,
+  "result_bytes": 2852572,
+  "largest_files": [
+    {
+      "path": "experiments/aquacrop-poc/evidence/comparison.png",
+      "bytes": 285053
+    },
+    {
+      "path": "experiments/aquacrop-poc/results/scheduled_irrigation/observations.json",
+      "bytes": 237223
+    },
+    {
+      "path": "experiments/aquacrop-poc/results/tunis_climate.txt",
+      "bytes": 236759
+    },
+    {
+      "path": "experiments/aquacrop-poc/results/high_temperature/observations.json",
+      "bytes": 234549
+    },
+    {
+      "path": "experiments/aquacrop-poc/results/no_irrigation/observations.json",
+      "bytes": 233918
+    },
+    {
+      "path": "experiments/aquacrop-poc/results/water_stress/observations.json",
+      "bytes": 233355
+    },
+    {
+      "path": "experiments/aquacrop-poc/results/baseline/observations.json",
+      "bytes": 230229
+    },
+    {
+      "path": "experiments/aquacrop-poc/results/scheduled_irrigation/observations.csv",
+      "bytes": 116890
+    },
+    {
+      "path": "experiments/aquacrop-poc/results/high_temperature/observations.csv",
+      "bytes": 114216
+    },
+    {
+      "path": "experiments/aquacrop-poc/results/no_irrigation/observations.csv",
+      "bytes": 113585
+    }
+  ],
+  "git_object_storage": "count: 270\nsize: 983.21 KiB\nin-pack: 0\npacks: 0\nsize-pack: 0 bytes\nprune-packable: 0\ngarbage: 0\nsize-garbage: 0 bytes\n",
+  "suspicious_tracked_paths": [],
+  "test_files": [
+    "experiments/aquacrop-poc/tests/test_poc.py"
+  ],
+  "dependency_manifests": [
+    "experiments/aquacrop-poc/requirements.txt"
+  ],
+  "history_blobs_scanned": 151,
+  "secret_patterns": [
+    "private_key",
+    "github_token",
+    "aws_access_key",
+    "slack_token",
+    "google_key",
+    "credential_url"
+  ],
+  "secret_matches": [],
+  "scan_limit": "Pattern scan of reachable HEAD history and new review evidence; not a comprehensive secret or malware audit. Match values are never printed."
+}

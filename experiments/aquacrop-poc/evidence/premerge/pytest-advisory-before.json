@@ -1,0 +1,37 @@
+{
+  "queried_at_utc": "2026-12-03T10:56:11.617391+00:00",
+  "name": "pytest",
+  "version": "9.0.2",
+  "vulnerabilities": [
+    {
+      "aliases": [
+        "CVE-2025-71176",
+        "PYSEC-2026-1845"
+      ],
+      "details": "pytest through 9.0.2 on UNIX relies on directories with the `/tmp/pytest-of-{user}` name pattern, which allows local users to cause a denial of service or possibly gain privileges.",
+      "fixed_in": [
+        "9.0.3"
+      ],
+      "id": "GHSA-6w46-j5rx-g56g",
+      "link": "https://osv.dev/vulnerability/GHSA-6w46-j5rx-g56g",
+      "source": "osv",
+      "summary": null,
+      "withdrawn": null
+    },
+    {
+      "aliases": [
+        "CVE-2025-71176",
+        "GHSA-6w46-j5rx-g56g"
+      ],
+      "details": "pytest through 9.0.2 on UNIX relies on directories with the `/tmp/pytest-of-{user}` name pattern, which allows local users to cause a denial of service or possibly gain privileges.",
+      "fixed_in": [
+        "9.0.3"
+      ],
+      "id": "PYSEC-2026-1845",
+      "link": "https://osv.dev/vulnerability/PYSEC-2026-1845",
+      "source": "osv",
+      "summary": null,
+      "withdrawn": null
+    }
+  ]
+}

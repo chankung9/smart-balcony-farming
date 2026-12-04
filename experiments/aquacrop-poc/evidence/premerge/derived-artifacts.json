@@ -1,0 +1,22 @@
+{
+  "comparison.png": {
+    "original_sha256": "5785c5943ef5ae2405dae02594c2fdf606b9f1ecb8ad0de6644cd619e9fd6489",
+    "regenerated_sha256": "5785c5943ef5ae2405dae02594c2fdf606b9f1ecb8ad0de6644cd619e9fd6489",
+    "equal": true
+  },
+  "installed_source_hashes.json": {
+    "original_sha256": "ee4247348b58578c766dd425744159f62fb42ec4722025a4d47031cc0208597f",
+    "regenerated_sha256": "ee4247348b58578c766dd425744159f62fb42ec4722025a4d47031cc0208597f",
+    "equal": true
+  },
+  "heat-diagnostic.json": {
+    "original_sha256": "f1b4729af466df21cc8d0800944d79be7158a5a051f7daf733a42e54577e37a7",
+    "regenerated_sha256": "f1b4729af466df21cc8d0800944d79be7158a5a051f7daf733a42e54577e37a7",
+    "equal": true
+  },
+  "reproducibility.json": {
+    "original_sha256": "f8d99ae40fb059cd54f586484dd32e0362bcfbe2e9063981e9c4872e27c2523e",
+    "regenerated_sha256": "f8d99ae40fb059cd54f586484dd32e0362bcfbe2e9063981e9c4872e27c2523e",
+    "equal": true
+  }
+}

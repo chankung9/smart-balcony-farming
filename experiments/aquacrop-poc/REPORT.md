@@ -1,5 +1,11 @@
 # AquaCrop-OSPy evaluation report
 
+Pre-merge update (2026-12-04): a clean checkout reproduced all 84 artifacts and
+passed 47 tests with the same 1 strict expected failure. See
+[PREMERGE_REVIEW.md](PREMERGE_REVIEW.md) for current evidence and accepted
+experimental-provider ADR-004. Counts below describe the original evaluation;
+ADRs 001-003 remain proposed.
+
 ## Decision
 
 **Conditional GO for offline, daily, field-style simulation experiments behind an

@@ -1,0 +1,478 @@
+{
+  "queried_at_utc": "2026-12-04T02:38:57.136679+00:00",
+  "packages": [
+    {
+      "name": "aquacrop",
+      "version": "3.1.2",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "aquacrop-3.1.2-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/a3/18/8f621837cf9f51af5a35522fdc9bbb83b6a0f2bf57e27679a2a08a69f368/aquacrop-3.1.2-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "a3188f621837cf9f51af5a35522fdc9bbb83b6a0f2bf57e27679a2a08a69f368",
+            "md5": "2b26304bbcdb8cef4c07da97bb9a3419",
+            "sha256": "9c5b424f5d14b90bbee96aad0647aad3df9eb186c324a29f2a1308f132f488b5"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "attrs-26.1.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "64b417d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395",
+            "md5": "643aa39724d0b47daf07adb1ba79027f",
+            "sha256": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "colorama",
+      "version": "0.4.6",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "colorama-0.4.6-py2.py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "d1d63965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221",
+            "md5": "3fc7a89530d68d7ea231ebe779c0db9c",
+            "sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "contourpy",
+      "version": "1.4.0",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "contourpy-1.4.0-cp312-cp312-win_amd64.whl",
+          "url": "https://files.pythonhosted.org/packages/50/a9/dab08786bb4d77ef9a046b3c1be923be4e73c5d07d91f5a54e8ea9b09e41/contourpy-1.4.0-cp312-cp312-win_amd64.whl",
+          "digests": {
+            "blake2b_256": "50a9dab08786bb4d77ef9a046b3c1be923be4e73c5d07d91f5a54e8ea9b09e41",
+            "md5": "803bf6607669c5027af96a383f185c8f",
+            "sha256": "6e697d94e69f499ff6bebb899cae97a58d5d14f0e1fe9568b43a0248d2f9af8c"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "cycler",
+      "version": "0.12.1",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "cycler-0.12.1-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "e705c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6",
+            "md5": "8b445ed54410922fc3f0327a9af424fa",
+            "sha256": "85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "fonttools",
+      "version": "4.69.1",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "fonttools-4.69.1-cp312-cp312-win_amd64.whl",
+          "url": "https://files.pythonhosted.org/packages/37/a4/c64ac8a6259a43b00e1690898d25df897cc6ccdd61b3336c49048ed7e5bc/fonttools-4.69.1-cp312-cp312-win_amd64.whl",
+          "digests": {
+            "blake2b_256": "37a4c64ac8a6259a43b00e1690898d25df897cc6ccdd61b3336c49048ed7e5bc",
+            "md5": "6ac79c24ffee3fa45cbc7d3652f8f473",
+            "sha256": "fc373eed76df520e33cdc37709f0e86c2b519a54faa0e84e7d9f772ce88d063a"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "iniconfig",
+      "version": "2.3.1",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "iniconfig-2.3.1-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/56/43/4ca9e49d27a1fcf6bece6f6aec0ea46bb9112489b93d4b688fb415457bdb/iniconfig-2.3.1-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "56434ca9e49d27a1fcf6bece6f6aec0ea46bb9112489b93d4b688fb415457bdb",
+            "md5": "5167efaac40122c06cd4afffbe7edfa7",
+            "sha256": "9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "jsonschema",
+      "version": "4.26.0",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "jsonschema-4.26.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/69/90/f63fb5873511e014207a475e2bb4e8b2e570d655b00ac19a9a0ca0a385ee/jsonschema-4.26.0-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "6990f63fb5873511e014207a475e2bb4e8b2e570d655b00ac19a9a0ca0a385ee",
+            "md5": "2b7e04c1ca5e5c280087b9765d9f3970",
+            "sha256": "d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "jsonschema-specifications",
+      "version": "2025.9.1",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "jsonschema_specifications-2025.9.1-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "41451a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f",
+            "md5": "3bc19f16b4b7bf78e337a39664d3d7ac",
+            "sha256": "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "kiwisolver",
+      "version": "1.5.1",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "kiwisolver-1.5.1-cp312-cp312-win_amd64.whl",
+          "url": "https://files.pythonhosted.org/packages/6e/7c/7b210498f9f92e1cd7855f260fa69ef056881087b199ee20c208f0e4189a/kiwisolver-1.5.1-cp312-cp312-win_amd64.whl",
+          "digests": {
+            "blake2b_256": "6e7c7b210498f9f92e1cd7855f260fa69ef056881087b199ee20c208f0e4189a",
+            "md5": "2841b845b9fc7bfb7d54c0bd07667356",
+            "sha256": "06a6917674de9e0fe3f66f5430787f59a9f2ddb64af9b714eaec547e29ef5c19"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "matplotlib",
+      "version": "3.11.2",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "matplotlib-3.11.2-cp312-cp312-win_amd64.whl",
+          "url": "https://files.pythonhosted.org/packages/04/93/0d239bde12b308262265c2d98909b2f0ecad2b5deeae96241642e822e9c7/matplotlib-3.11.2-cp312-cp312-win_amd64.whl",
+          "digests": {
+            "blake2b_256": "04930d239bde12b308262265c2d98909b2f0ecad2b5deeae96241642e822e9c7",
+            "md5": "9c3aa81ac6c7090cb0835ad8171df5b8",
+            "sha256": "c5c1c68ee401fc98271263410f0e5ce88285abacf7627132914e8adf3d70ff43"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.5",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "numpy-2.5.5-cp312-cp312-win_amd64.whl",
+          "url": "https://files.pythonhosted.org/packages/d1/71/b1ce51834c21020d189332979d38ba7350eb6cd7ca8c8ec424a663b0ca6f/numpy-2.5.5-cp312-cp312-win_amd64.whl",
+          "digests": {
+            "blake2b_256": "d171b1ce51834c21020d189332979d38ba7350eb6cd7ca8c8ec424a663b0ca6f",
+            "md5": "94748cb1749f530a9186420e6c3a9eb5",
+            "sha256": "919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "packaging",
+      "version": "26.4",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "packaging-26.4-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "ba7b5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56",
+            "md5": "803e25cdb9e8916920c2d9d4600526bd",
+            "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "pandas",
+      "version": "3.1.2",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "pandas-3.1.2-cp312-cp312-win_amd64.whl",
+          "url": "https://files.pythonhosted.org/packages/c4/2f/df6247a8ae7aec2c14fe5adf0e423c0e66f72f9375e93bf96dde7f643699/pandas-3.1.2-cp312-cp312-win_amd64.whl",
+          "digests": {
+            "blake2b_256": "c42fdf6247a8ae7aec2c14fe5adf0e423c0e66f72f9375e93bf96dde7f643699",
+            "md5": "45e9aa4b80cd31f979cc56f6964f6998",
+            "sha256": "32a1b598e148b8c1ea028f3dc1324dd0d8f4d2850e968151638edf6efd31c276"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "pillow",
+      "version": "13.0.0",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "pillow-13.0.0-cp312-cp312-win_amd64.whl",
+          "url": "https://files.pythonhosted.org/packages/ff/cd/73a79ecdc822076002eb24b5e1e4a530b0bb5310fcb6d239abbec877110b/pillow-13.0.0-cp312-cp312-win_amd64.whl",
+          "digests": {
+            "blake2b_256": "ffcd73a79ecdc822076002eb24b5e1e4a530b0bb5310fcb6d239abbec877110b",
+            "md5": "96f73bf8a27cd8cf998289d8aabdf1e2",
+            "sha256": "ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "pluggy",
+      "version": "1.7.0",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "pluggy-1.7.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "409e2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa",
+            "md5": "db85e75a2bbad677ff37930d8e9870d2",
+            "sha256": "7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "Pygments",
+      "version": "2.21.0",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "pygments-2.21.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "714617f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684",
+            "md5": "eaaa46b6eef9ba4d6abd73d4f45be371",
+            "sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "pyparsing",
+      "version": "3.3.3",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "pyparsing-3.3.3-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/38/bb/d215ee7c73b61497b28a5503f9f53523f294fcc936762b7caf90e0c1c2b5/pyparsing-3.3.3-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "38bbd215ee7c73b61497b28a5503f9f53523f294fcc936762b7caf90e0c1c2b5",
+            "md5": "a8c197f144f22a48080983a3723a3801",
+            "sha256": "ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "pytest",
+      "version": "9.0.3",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "pytest-9.0.3-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/d4/24/a372aaf5c9b7208e7112038812994107bc65a84cd00e0354a88c2c77a617/pytest-9.0.3-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "d424a372aaf5c9b7208e7112038812994107bc65a84cd00e0354a88c2c77a617",
+            "md5": "d788336513a6f224d94a5f4e13a42507",
+            "sha256": "2c5efc453d45394fdd706ade797c0a81091eccd1d6e4bccfcd476e2b8e0ab5d9"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "python-dateutil",
+      "version": "4.0.0",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "python_dateutil-4.0.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/2f/a9/52b89563d154433d79b51ed1eb4842bf7334cb2696891a7fe135618853d7/python_dateutil-4.0.0-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "2fa952b89563d154433d79b51ed1eb4842bf7334cb2696891a7fe135618853d7",
+            "md5": "9b0f46c752484819f6471cdd6d4c1a86",
+            "sha256": "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "referencing",
+      "version": "0.37.0",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "referencing-0.37.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/2c/58/ca301544e1fa93ed4f80d724bf5b194f6e4b945841c5bfd555878eea9fcb/referencing-0.37.0-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "2c58ca301544e1fa93ed4f80d724bf5b194f6e4b945841c5bfd555878eea9fcb",
+            "md5": "0be0d0a9f3691df1a295018982a60ce9",
+            "sha256": "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "rpds-py",
+      "version": "2026.9.1",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "rpds_py-2026.9.1-cp312-cp312-win_amd64.whl",
+          "url": "https://files.pythonhosted.org/packages/1c/84/1700cc748d0eaa747486e4e82882d2575224e6e9a3148df583058850c629/rpds_py-2026.9.1-cp312-cp312-win_amd64.whl",
+          "digests": {
+            "blake2b_256": "1c841700cc748d0eaa747486e4e82882d2575224e6e9a3148df583058850c629",
+            "md5": "1db940c6bd3271c20873e3d9954913c3",
+            "sha256": "5ce8943f79c2210f7abcc28e86367b03b28d95027fd01c46d2472373ae70c86f"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "seaborn",
+      "version": "0.13.2",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "seaborn-0.13.2-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/83/11/00d3c3dfc25ad54e731d91449895a79e4bf2384dc3ac01809010ba88f6d5/seaborn-0.13.2-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "831100d3c3dfc25ad54e731d91449895a79e4bf2384dc3ac01809010ba88f6d5",
+            "md5": "370853fdbfd32579c7c332af8ca89908",
+            "sha256": "636f8336facf092165e27924f223d3c62ca560b1f2bb5dff7ab7fad265361987"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "tqdm",
+      "version": "4.70.1",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "tqdm-4.70.1-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "a703921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e",
+            "md5": "04d96ab38849035dab4127b8c69f46a7",
+            "sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "typing_extensions-4.16.0-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "49d3b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80",
+            "md5": "aaa249e7f620bbcecbcbf2b7b11fbd12",
+            "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+          },
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "name": "tzdata",
+      "version": "2026.6",
+      "vulnerabilities": [],
+      "artifacts": [
+        {
+          "filename": "tzdata-2026.6-py2.py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl",
+          "digests": {
+            "blake2b_256": "0a669a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1",
+            "md5": "8da3c932c2caba5365ff6199b95981aa",
+            "sha256": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"
+          },
+          "yanked": false
+        }
+      ]
+    }
+  ],
+  "osv": {
+    "results": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ]
+  },
+  "scope": "Verified all downloaded wheel SHA256 against PyPI metadata before installation, checked yanks and PyPI/OSV advisories. This does not prove absence of malicious code."
+}

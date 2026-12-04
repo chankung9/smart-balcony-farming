@@ -53,6 +53,11 @@ Preserve missing-versus-zero semantics and explicit provenance. Do not change th
 
 ## Completion record
 
+Pre-merge review completed on 2026-12-04: clean environment, 84/84 artifact hashes
+reproduced, 47 passed and 1 strict expected failure. ADR-004 documents the optional
+provider boundary. See [PREMERGE_REVIEW.md](PREMERGE_REVIEW.md); the following
+record preserves the original evaluation.
+
 - All five scenarios executed for 90 actual days; native padding preserved and excluded explicitly.
 - All 84 deterministic artifacts match an independent rerun, checked with SHA-256.
 - Final validation: 43 passed, 1 strict expected failure documenting the upstream

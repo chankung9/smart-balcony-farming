@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "git",
+    "rev-parse",
+    "HEAD"
+  ],
+  "cwd": "C:\\Users\\PC\\Documents\\ChatGPT\\smart-balcony-farming\\experiments\\aquacrop-poc\\.tmp\\premerge-final",
+  "started_utc": "2026-12-04T02:38:39.962916+00:00",
+  "finished_utc": "2026-12-04T02:38:39.991043+00:00",
+  "exit_code": 0
+}

@@ -1,0 +1,19 @@
+{
+  "argv": [
+    "C:\\Users\\PC\\Documents\\ChatGPT\\smart-balcony-farming\\experiments\\aquacrop-poc\\.tmp\\premerge-final\\experiments\\aquacrop-poc\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pip",
+    "download",
+    "--index-url",
+    "https://pypi.org/simple",
+    "--only-binary=:all:",
+    "-r",
+    "requirements.txt",
+    "-d",
+    ".tmp/wheels"
+  ],
+  "cwd": "C:\\Users\\PC\\Documents\\ChatGPT\\smart-balcony-farming\\experiments\\aquacrop-poc\\.tmp\\premerge-final\\experiments\\aquacrop-poc",
+  "started_utc": "2026-12-04T02:38:46.253660+00:00",
+  "finished_utc": "2026-12-04T02:38:50.718794+00:00",
+  "exit_code": 0
+}

@@ -1,0 +1,18 @@
+{
+  "tested_commit": "e0f5f1b8957a89bcf45ed5ec3dc4ed6cfc65a008",
+  "executable_paths": [
+    "run.py",
+    "providers.py",
+    "consumer.py",
+    "observation.py",
+    "observation.schema.json",
+    "scenarios.json",
+    "requirements.txt",
+    "tests/test_poc.py",
+    "audit.py",
+    "plot_results.py",
+    "record_command.py"
+  ],
+  "git_diff_from_tested_revision": "",
+  "note": "Only documentation and review evidence added after clean execution; Git source content unchanged."
+}

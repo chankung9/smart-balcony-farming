@@ -1,0 +1,43 @@
+from pathlib import Path
+import subprocess, json, re, hashlib
+repo = Path.cwd()
+out = repo / 'experiments/aquacrop-poc/evidence/premerge'
+def git(*args): return subprocess.check_output(['git', *args], cwd=repo)
+tracked = git('ls-files','-z').decode().split('\0')[:-1]
+files = [dict(path=p, bytes=(repo/p).stat().st_size) for p in tracked]
+patterns = {
+    'private_key': rb'-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----',
+    'github_token': rb'(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})',
+    'aws_access_key': rb'(?:AKIA|ASIA)[A-Z0-9]{16}',
+    'slack_token': rb'xox[baprs]-[A-Za-z0-9-]{20,}',
+    'google_key': rb'AIza[0-9A-Za-z_-]{35}',
+    'credential_url': rb'https?://[^\s/:]+:[^\s/@]+@',
+}
+hits=[]
+objects = git('rev-list','--objects','HEAD').decode().splitlines()
+blobs=0
+for line in objects:
+    oid, _, path = line.partition(' ')
+    if git('cat-file','-t',oid).strip() != b'blob': continue
+    blobs += 1
+    data = git('cat-file','blob',oid)
+    for name, pattern in patterns.items():
+        if re.search(pattern,data): hits.append(dict(object=oid,path=path,pattern=name))
+for path in out.iterdir():
+    if not path.is_file(): continue
+    for name, pattern in patterns.items():
+        if re.search(pattern,path.read_bytes()): hits.append(dict(path=path.name,pattern=name))
+report = dict(reviewed_commit=git('rev-parse','HEAD').decode().strip(), tracked_files=len(files),
+    tracked_bytes=sum(f['bytes'] for f in files), result_bytes=sum(f['bytes'] for f in files if '/results/' in f['path']),
+    largest_files=sorted(files,key=lambda f:f['bytes'],reverse=True)[:10],
+    git_object_storage=git('count-objects','-vH').decode(),
+    suspicious_tracked_paths=[p for p in tracked if any(s in p.split('/') for s in ['.venv','.tmp','__pycache__','results-repeat','node_modules']) or p.endswith(('.whl','.pyc','.exe','.zip'))],
+    test_files=[p for p in tracked if Path(p).name.startswith('test_') and p.endswith('.py')],
+    dependency_manifests=[p for p in tracked if Path(p).name in ['requirements.txt','pyproject.toml','package.json','setup.py','setup.cfg']],
+    history_blobs_scanned=blobs, secret_patterns=list(patterns), secret_matches=hits,
+    scan_limit='Pattern scan of reachable HEAD history and new review evidence; not a comprehensive secret or malware audit. Match values are never printed.')
+(out/'repository-hygiene.json').write_text(json.dumps(report,indent=2)+'\n')
+prior=json.loads((repo/'experiments/aquacrop-poc/.tmp/prior-patch-evaluation/dependency-audit.json').read_text())
+pytest=next(p for p in prior['pypi'] if p['name']=='pytest')
+(out/'pytest-advisory-before.json').write_text(json.dumps(dict(queried_at_utc=prior['queried_at_utc'],name=pytest['name'],version=pytest['version'],vulnerabilities=pytest['vulnerabilities']),indent=2)+'\n')
+print(json.dumps(report,indent=2))
