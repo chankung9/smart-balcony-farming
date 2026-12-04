@@ -39,12 +39,12 @@ Offline settings used for all commands: `GOPROXY=off`, `GOSUMDB=off`,
 `GOTOOLCHAIN=local`, and `GOVCS=*:off`. Two successive `go run .` executions
 produced the same SHA-256 for `results/events.json`:
 `1806e4662a8d9829041f1afeee9806978f3d76b2b2728deb7021686e9db05a74`.
-Before the review corrections, a detached worktree at commit
-`88c8811756908cb30d2963947f01980600330a9b` passed `go test -count=1 .`,
-`go vet .` and two `go run .` executions with the same hash. Correction
-validation in the current worktree passed the same checks and repeated the
-same artifact hash. A clean-worktree rerun on the corrected commit is pending.
-The POC marks generated results as byte-preserved in
+The review baseline was a detached worktree at commit
+`88c8811756908cb30d2963947f01980600330a9b`. The corrected commit
+`2f500adf722fb6182be95b2207f6af0a7031645e` passed `go test -count=1 -v .`
+(10 tests), `go vet .` and two `go run .` executions in a clean detached
+worktree; its status remained clean and both runs produced the same hash. The
+POC marks generated results as byte-preserved in
 `.gitattributes`, so Windows checkout line endings do not alter the evidence.
 
 ## Acceptance criteria
@@ -81,7 +81,8 @@ scheduling, stuck-value detection, closed-loop model feedback or safety.
 - Branch: `feature/virtual-device-poc`
 - Review baseline: remote branch verified at
   `88c8811756908cb30d2963947f01980600330a9b` before the requested corrections.
-- Clean-checkout verification: pending for the corrected commit.
-- Correction commit: pending.
-- Push verification: pending for the corrected commit; no merge or issue
-  closure was performed.
+- Clean-checkout verification: passed at
+  `2f500adf722fb6182be95b2207f6af0a7031645e`.
+- Correction commit: `2f500adf722fb6182be95b2207f6af0a7031645e`.
+- Push verification: pending for the corrections; no merge or issue closure
+  was performed.
