@@ -61,7 +61,7 @@ including unit and all metadata, with the replay event.
 - [x] Run tests, vet and replay from a clean checkout; record results in
   `REPORT.md`.
 - [x] Commit and push this feature branch for technical review; remote branch
-  was verified at `88c8811756908cb30d2963947f01980600330a9b` before corrections.
+  was verified at `2fbb61da49f52204c7ec0a22d2f21fad54ebd734` after corrections.
 
 ## Assumptions and limitations
 

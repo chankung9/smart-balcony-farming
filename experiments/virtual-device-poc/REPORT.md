@@ -84,5 +84,6 @@ scheduling, stuck-value detection, closed-loop model feedback or safety.
 - Clean-checkout verification: passed at
   `2f500adf722fb6182be95b2207f6af0a7031645e`.
 - Correction commit: `2f500adf722fb6182be95b2207f6af0a7031645e`.
-- Push verification: pending for the corrections; no merge or issue closure
-  was performed.
+- Push verification: corrected branch pushed successfully and verified at
+  `2fbb61da49f52204c7ec0a22d2f21fad54ebd734`; no merge or issue closure was
+  performed.
