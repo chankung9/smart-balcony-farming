@@ -59,11 +59,17 @@ class AquaCropProvider:
                 value, status = None, 'invalid'
             records.append(Observation(
                 metric, value, METRICS[metric][0],
-                (self.start + timedelta(days=i)).isoformat(), self.provider_id,
+                # Native row i contains results after that day's model step.
+                (self.start + timedelta(days=i + 1)).isoformat(), self.provider_id,
                 'simulation', status,
                 {'site_id': 'tunis-example-field',
                  'support': 'whole_soil_profile' if metric == 'soil_water_content' else 'field_area',
-                 'profile_depth_m': sum(self.dz)}, 'P1D'))
+                 'profile_depth_m': sum(self.dz),
+                 'time_semantics': ('preceding_interval_total' if metric in
+                                    {'irrigation_depth', 'evapotranspiration'} else
+                                    'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                                    else 'end_of_interval_state'),
+                 'timestamp_basis': 'synthetic_UTC_model_calendar; weather_timezone_unverified'}, 'P1D'))
         return records
 
 class MockProvider:

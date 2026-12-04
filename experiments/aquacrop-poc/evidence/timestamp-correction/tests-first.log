@@ -1,0 +1,175 @@
+..................FFFFF..............................x                   [100%]
+================================== FAILURES ===================================
+__________ test_interval_end_timestamps_and_native_values[baseline] ___________
+
+name = 'baseline'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+>               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError
+________ test_interval_end_timestamps_and_native_values[no_irrigation] ________
+
+name = 'no_irrigation'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+>               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError
+____ test_interval_end_timestamps_and_native_values[scheduled_irrigation] _____
+
+name = 'scheduled_irrigation'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+>               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError
+________ test_interval_end_timestamps_and_native_values[water_stress] _________
+
+name = 'water_stress'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+>               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError
+______ test_interval_end_timestamps_and_native_values[high_temperature] _______
+
+name = 'high_temperature'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+>               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError
+=========================== short test summary info ===========================
+XFAIL experiments/aquacrop-poc/tests/test_poc.py::test_upstream_documented_heat_failure_boundary - AquaCrop 3.1.2 heat thresholds contradict installed crop.py comments; see evidence/heat-diagnostic.json
+FAILED experiments/aquacrop-poc/tests/test_poc.py::test_interval_end_timestamps_and_native_values[baseline]
+FAILED experiments/aquacrop-poc/tests/test_poc.py::test_interval_end_timestamps_and_native_values[no_irrigation]
+FAILED experiments/aquacrop-poc/tests/test_poc.py::test_interval_end_timestamps_and_native_values[scheduled_irrigation]
+FAILED experiments/aquacrop-poc/tests/test_poc.py::test_interval_end_timestamps_and_native_values[water_stress]
+FAILED experiments/aquacrop-poc/tests/test_poc.py::test_interval_end_timestamps_and_native_values[high_temperature]
+5 failed, 48 passed, 1 xfailed in 1.76s

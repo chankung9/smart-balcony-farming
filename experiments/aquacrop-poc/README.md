@@ -1,16 +1,27 @@
 # AquaCrop-OSPy POC
 
-**Status: Complete as an isolated experimental POC.** Merged into `main` at
-`a7e23b8c68deefc6bca44fa89690901c08e3b940`. The result is useful as a daily
+**Status: Complete as an isolated experimental POC.** Included in `main` at
+implementation commit `a7e23b8c68deefc6bca44fa89690901c08e3b940`. The result is useful as a daily
 simulation adapter; it is not approved as a balcony automation input or a
-validated container model. Five scenarios actually ran for 90 days. The final
+validated container model. Five scenarios actually ran for 90 days. The historical pre-merge
 test suite recorded **47 passed, 1 expected failure** exposing an upstream
 heat-stress discrepancy. Read [REPORT.md](REPORT.md) before using results.
 
 All results are simulated, using the bundled Tunis example, not Bangkok weather or
 physical measurements. No production files, firmware, dashboard, actuator or engine
-were implemented. The merged feature branch is retained as provenance; its review
+were implemented. The original feature branch is retained as provenance; its review
 and test evidence is documented below.
+
+Current status (verified 2026-12-04): the isolated AquaCrop POC is complete and
+its final implementation commit `a7e23b8c68deefc6bca44fa89690901c08e3b940` is included
+in `main` (verified ancestor of `d422f29474893155d66e9f47a13b6bbd8caa0c2c`).
+That implementation SHA is not a separate merge commit. This correction is on
+`fix/aquacrop-timestamp-semantics`; it does not approve production adoption or
+merge the corrections into `main`.
+
+Execution dates: the original run was 2026-12-03 UTC; clean-checkout review
+was 2026-12-04 UTC. These are distinct from the 1979 weather/simulation dates.
+See [timestamp correction validation](REPORT.md#timestamp-correction-validation).
 
 ## Reproduce
 
@@ -41,7 +52,7 @@ and combined stdout/stderr. Re-running these commands replaces generated evidenc
 `probe.py` preserves an intentionally uncorrected initial date-boundary probe; use
 `run.py` for the corrected 90-day experiment.
 
-For a clean-checkout review, clone `feature/aquacrop-poc` to a new directory, verify
+For a clean-checkout review, clone `fix/aquacrop-timestamp-semantics` to a new directory, verify
 `git status --porcelain` is empty, and create a fresh virtual environment there.
 Before running, move the committed `results` and `evidence` directories to an
 ignored `.tmp` directory. Run the commands above to regenerate all 84 result
@@ -53,7 +64,7 @@ environment; cross-platform byte equality is not claimed.
 Exact preparation commands, from the repository root (use a new destination):
 
 ```powershell
-git clone --no-hardlinks --branch feature/aquacrop-poc . experiments/aquacrop-poc/.tmp/review
+git clone --no-hardlinks --branch fix/aquacrop-timestamp-semantics . experiments/aquacrop-poc/.tmp/review
 cd experiments/aquacrop-poc/.tmp/review
 git rev-parse HEAD
 git status --porcelain
@@ -94,7 +105,8 @@ for the optional-provider boundary. Pytest is pinned to 9.0.3 to address
 | [tests/test_poc.py](tests/test_poc.py) | Integration, error handling, replacement, units, budget and repeatability tests |
 | [results/comparison.csv](results/comparison.csv) | Scenario comparison in machine-readable form |
 | [results/manifest.json](results/manifest.json) | SHA-256 for 84 deterministic artifacts |
-| [evidence/reproducibility.json](evidence/reproducibility.json) | Actual two-run comparison |
+| [evidence/timestamp-correction/verification.json](evidence/timestamp-correction/verification.json) | Current two-run comparison and unchanged numerical results |
+| [evidence/reproducibility.json](evidence/reproducibility.json) | Historical two-run comparison before timestamp correction |
 | [evidence/tests.log](evidence/tests.log), [evidence/tests.xml](evidence/tests.xml) | Exact test results, including known expected failure |
 | [evidence/heat-diagnostic.json](evidence/heat-diagnostic.json) | Reproduced temperature discrepancy |
 | [evidence/comparison.png](evidence/comparison.png) | Figure generated from executed output rows |
@@ -116,9 +128,22 @@ Fields: `metric`, `value`, `unit`, `timestamp`, `provider_id`, `source_type`,
 value is null, never zero. Zero potential transpiration produces a missing deficit ratio.
 Unknown metric names are rejected. Missing native columns are explicitly unsupported.
 
-Daily timestamps are **synthetic UTC date labels at the start of the model day**;
-they do not establish the weather dataset's timezone or an instantaneous sensor time.
-Flux values cover that day; soil water and biomass are end-of-day states.
+Daily timestamps are **synthetic UTC labels at the end of the model interval**,
+not a verified Tunis weather timezone or an instantaneous sensor measurement.
+The simulated days remain 1979-05-01 through 1979-07-29 inclusive (90 days).
+Their observation labels run from `1979-05-02T00:00:00+00:00` through
+`1979-07-30T00:00:00+00:00`; each label closes the preceding `P1D` interval.
+`spatial_context.time_semantics` distinguishes `end_of_interval_state` (soil
+water content, accumulated biomass and current dry-yield estimate),
+`preceding_interval_total` (irrigation and ET), and `preceding_interval_ratio`
+(the derived transpiration deficit, `1 - Tr/TrPot`, missing when TrPot is zero).
+`timestamp_basis` explicitly identifies the synthetic calendar and unverified
+weather timezone. This follows the Container Water Balance Provider's interval-end
+convention using existing extensible context fields; the nine-field contract,
+consumer and ADR-004 boundary are unchanged. Matching structure does not establish
+equivalent resolution, spatial support or scientific validity.
+Raw weather and water-budget `date` columns remain model-day labels; native row
+counter 0 represents May 1 and maps to the May 2 observation boundary.
 `P1D` means daily resolution. Spatial support is a 1.2 m whole soil profile or field
 area, not a point probe in a pot. A physical sensor would need its own support and
 resolution; structural interchangeability does not establish scientific equivalence.

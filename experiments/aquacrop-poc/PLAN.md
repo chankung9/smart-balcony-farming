@@ -69,7 +69,7 @@ record preserves the original evaluation.
   container accuracy and sub-daily behavior are explicitly unsupported/unvalidated.
 - No unrelated tracked files changed. After the local evaluation, the user authorized
   committing and pushing the review branch.
-- The POC was merged into `main` at `a7e23b8c68deefc6bca44fa89690901c08e3b940`.
+- The POC implementation is included in `main` at `a7e23b8c68deefc6bca44fa89690901c08e3b940`.
   This closes the isolated experiment only; the upstream heat discrepancy and
   unsupported use cases remain explicit limitations, and production adoption is
   not approved.

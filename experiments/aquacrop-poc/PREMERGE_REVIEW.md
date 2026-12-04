@@ -1,5 +1,9 @@
 # Final pre-merge review
 
+Historical record: the readiness decision and commands below precede inclusion
+in main. See [REPORT.md](REPORT.md) for verified current status and the later
+timestamp correction. Original execution evidence is preserved.
+
 Date: 2026-12-04. Decision: **ready to merge as an isolated experimental POC**.
 This is not approval for heat-impact assessment, container-growing prediction or
 production automation. No merge was performed.

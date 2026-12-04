@@ -1,0 +1,4 @@
+.....................................................x                   [100%]
+=========================== short test summary info ===========================
+XFAIL experiments/aquacrop-poc/tests/test_poc.py::test_upstream_documented_heat_failure_boundary - AquaCrop 3.1.2 heat thresholds contradict installed crop.py comments; see evidence/heat-diagnostic.json
+53 passed, 1 xfailed in 1.85s

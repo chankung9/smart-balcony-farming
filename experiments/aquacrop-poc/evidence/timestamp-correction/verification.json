@@ -1,0 +1,24 @@
+{
+  "checked_utc": "2026-12-04T05:26:39.067400+00:00",
+  "base_main_sha": "d422f29474893155d66e9f47a13b6bbd8caa0c2c",
+  "poc_implementation_sha": "a7e23b8c68deefc6bca44fa89690901c08e3b940",
+  "artifacts_compared_per_run": 84,
+  "independent_runs_identical": true,
+  "unchanged_artifacts_vs_main": 74,
+  "changed_artifacts": [
+    "baseline/observations.csv",
+    "baseline/observations.json",
+    "high_temperature/observations.csv",
+    "high_temperature/observations.json",
+    "no_irrigation/observations.csv",
+    "no_irrigation/observations.json",
+    "scheduled_irrigation/observations.csv",
+    "scheduled_irrigation/observations.json",
+    "water_stress/observations.csv",
+    "water_stress/observations.json"
+  ],
+  "observations_with_exactly_unchanged_values": 2700,
+  "only_observation_changes": "timestamp +1 day; time_semantics and timestamp_basis context",
+  "first_manifest_sha256": "9f8963b8da356fc21d59de70300a1a464b7397a45850b63eaecd1ad62abfda8c",
+  "repeat_manifest_sha256": "9f8963b8da356fc21d59de70300a1a464b7397a45850b63eaecd1ad62abfda8c"
+}

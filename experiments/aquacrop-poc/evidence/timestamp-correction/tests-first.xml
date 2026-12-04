@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="5" skipped="1" tests="54" time="1.761" timestamp="2026-12-04T12:01:18.424577+07:00" hostname="PC"><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_ninety_real_days_and_padding[baseline]" time="0.007" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_ninety_real_days_and_padding[no_irrigation]" time="0.005" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_ninety_real_days_and_padding[scheduled_irrigation]" time="0.005" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_ninety_real_days_and_padding[water_stress]" time="0.005" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_ninety_real_days_and_padding[high_temperature]" time="0.005" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_every_exported_observation_contract[baseline]" time="0.085" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_every_exported_observation_contract[no_irrigation]" time="0.073" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_every_exported_observation_contract[scheduled_irrigation]" time="0.085" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_every_exported_observation_contract[water_stress]" time="0.079" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_every_exported_observation_contract[high_temperature]" time="0.075" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_physical_bounds_and_full_budget[baseline]" time="0.011" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_physical_bounds_and_full_budget[no_irrigation]" time="0.008" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_physical_bounds_and_full_budget[scheduled_irrigation]" time="0.009" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_physical_bounds_and_full_budget[water_stress]" time="0.008" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_physical_bounds_and_full_budget[high_temperature]" time="0.010" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_scenario_perturbations_and_observed_responses" time="0.045" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_units_and_current_yield_not_harvest" time="0.025" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_provider_replacement_and_per_metric_selection" time="0.082" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_interval_end_timestamps_and_native_values[baseline]" time="0.015"><failure message="AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}&#10;  &#10;  Omitting 4 identical items, use -vv to show&#10;  Differing items:&#10;  {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}&#10;  Use -v to get more diff">name = 'baseline'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+&gt;               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError</failure></testcase><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_interval_end_timestamps_and_native_values[no_irrigation]" time="0.015"><failure message="AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}&#10;  &#10;  Omitting 4 identical items, use -vv to show&#10;  Differing items:&#10;  {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}&#10;  Use -v to get more diff">name = 'no_irrigation'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+&gt;               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError</failure></testcase><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_interval_end_timestamps_and_native_values[scheduled_irrigation]" time="0.016"><failure message="AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}&#10;  &#10;  Omitting 4 identical items, use -vv to show&#10;  Differing items:&#10;  {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}&#10;  Use -v to get more diff">name = 'scheduled_irrigation'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+&gt;               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError</failure></testcase><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_interval_end_timestamps_and_native_values[water_stress]" time="0.014"><failure message="AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}&#10;  &#10;  Omitting 4 identical items, use -vv to show&#10;  Differing items:&#10;  {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}&#10;  Use -v to get more diff">name = 'water_stress'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+&gt;               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError</failure></testcase><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_interval_end_timestamps_and_native_values[high_temperature]" time="0.016"><failure message="AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}&#10;  &#10;  Omitting 4 identical items, use -vv to show&#10;  Differing items:&#10;  {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}&#10;  Use -v to get more diff">name = 'high_temperature'
+
+    @pytest.mark.parametrize('name', SCENARIOS)
+    def test_interval_end_timestamps_and_native_values(name):
+        from datetime import datetime, timedelta
+        a = adapter(name)
+        exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+        csv = read(name, 'observations.csv')
+        weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+        start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+        for metric in METRICS:
+            records = a.observations(metric)
+            saved = [o for o in exported if o['metric'] == metric]
+            assert len(records) == len(saved) == 90
+            expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                        else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                        else 'end_of_interval_state')
+            for i, (record, stored) in enumerate(zip(records, saved)):
+                end = datetime.fromisoformat(record.timestamp)
+                assert end == start + timedelta(days=i + 1)
+                assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+                assert stored['timestamp'] == record.timestamp
+&gt;               assert stored['spatial_context'] == record.spatial_context
+E               AssertionError: assert {'profile_dep...l_state', ...} == {'profile_dep...l_state', ...}
+E
+E                 Omitting 4 identical items, use -vv to show
+E                 Differing items:
+E                 {'profile_depth_m': 1.2} != {'profile_depth_m': 1.2000000000000002}
+E                 Use -v to get more diff
+
+experiments\aquacrop-poc\tests\test_poc.py:150: AssertionError</failure></testcase><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_container_interval_convention_and_shared_consumer" time="0.047" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_mock_consumer_without_optional_dependencies" time="0.069" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes0]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes1]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes2]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes3]" time="0.001" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes4]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes5]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes6]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes7]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes8]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes9]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes10]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes11]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes12]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_contract_rejects_invalid[changes13]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_unavailable_is_not_zero[missing]" time="0.001" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_unavailable_is_not_zero[invalid]" time="0.001" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_unavailable_is_not_zero[unsupported]" time="0.001" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_adapter_handles_corrupt_and_unsupported_outputs" time="0.027" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_weather_rejection[missing]" time="0.003" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_weather_rejection[duplicate]" time="0.002" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_weather_rejection[nan]" time="0.002" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_weather_rejection[negative]" time="0.003" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_weather_rejection[temperature]" time="0.003" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_json_schema_rejects_wrong_unit_and_missing_fields" time="0.001" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_schema_and_runtime_reject_invalid_resolution[Pgarbage]" time="0.001" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_schema_and_runtime_reject_invalid_resolution[P0D]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_schema_and_runtime_reject_invalid_resolution[PT0H]" time="0.000" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_manifest_integrity_and_independent_rerun" time="0.028" /><testcase classname="experiments.aquacrop-poc.tests.test_poc" name="test_upstream_documented_heat_failure_boundary" time="0.001"><skipped type="pytest.xfail" message="AquaCrop 3.1.2 heat thresholds contradict installed crop.py comments; see evidence/heat-diagnostic.json" /></testcase></testsuite></testsuites>

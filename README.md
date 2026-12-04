@@ -1,11 +1,18 @@
 # Smart Balcony Farming
 
-**Status:** Planning | **Documentation version:** 0.1 | **Last updated:** 2026-12-03
+**Status:** Planning | **Documentation version:** 0.1 | **Last updated:** 2026-12-04
 
 A personal IoT engineering project exploring safe, measurable monitoring and
 eventual automation for a small balcony growing area. This repository currently
-contains plans and candidate designs only: no hardware has been purchased, no
-firmware has been implemented, and no experimental results exist.
+contains plans, candidate designs and isolated offline simulation experiments.
+No hardware has been purchased and no firmware has been implemented. Simulation
+results are not physical measurements or approval for production automation.
+
+The [AquaCrop POC](experiments/aquacrop-poc/README.md) is complete and its
+implementation commit `a7e23b8c68deefc6bca44fa89690901c08e3b940` is included in
+`main` (verified against `d422f29474893155d66e9f47a13b6bbd8caa0c2c` on 2026-12-04).
+See its [report](experiments/aquacrop-poc/REPORT.md) for current validation,
+historical execution records and the unresolved heat-stress discrepancy.
 
 ## Objectives
 
@@ -104,5 +111,6 @@ building. Provide a safe manual way to stop irrigation.
 Design proposals are labeled **Proposed**; confirmed project context is
 identified as initial context; unknowns are listed as open questions.
 Implementation and verification claims require repository evidence, such as
-firmware, test records, photographs, or measured experiment logs. No such
-implementation evidence is present yet.
+firmware, test records, photographs, or measured experiment logs. Offline simulation
+evidence is present under `experiments/`; physical
+implementation and measurement evidence is not present yet.

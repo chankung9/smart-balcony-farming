@@ -1,10 +1,17 @@
 # AquaCrop-OSPy evaluation report
 
-Pre-merge update (2026-12-04): a clean checkout reproduced all 84 artifacts and
+Historical pre-merge update (2026-12-04): a clean checkout reproduced all 84 artifacts and
 passed 47 tests with the same 1 strict expected failure. See
-[PREMERGE_REVIEW.md](PREMERGE_REVIEW.md) for current evidence and accepted
+[PREMERGE_REVIEW.md](PREMERGE_REVIEW.md) for historical evidence and accepted
 experimental-provider ADR-004. Counts below describe the original evaluation;
 ADRs 001-003 remain proposed.
+
+Current status (verified 2026-12-04): the isolated AquaCrop POC is complete and
+its final implementation commit `a7e23b8c68deefc6bca44fa89690901c08e3b940` is included
+in `main` (verified ancestor of `d422f29474893155d66e9f47a13b6bbd8caa0c2c`).
+That implementation SHA is not a separate merge commit. This correction is on
+`fix/aquacrop-timestamp-semantics`; it does not approve production adoption or
+merge the corrections into `main`.
 
 ## Decision
 
@@ -15,10 +22,11 @@ the model's fit to this project is unproven and the installed heat-stress functi
 has a reproducible discrepancy. Retain AquaCrop as optional; do not make core logic
 depend on it. No physical experiment or scientific validation was performed.
 
-Work is isolated under `experiments/aquacrop-poc/` on local branch
+The original work was isolated under `experiments/aquacrop-poc/` on local branch
 `feature/aquacrop-poc`, based on `957d9c0c4eb8602759b3ab7dce4aa272a0a30f0c`.
-Existing ADRs remain proposed. The initial evaluation was completed locally; the
-user subsequently authorized committing and pushing this review branch. No merge into main.
+ADRs 001-003 remain proposed; ADR-004 is accepted for the experiment only.
+The initial evaluation preceded publication and inclusion in main; the historical
+pre-merge record below is not the current merge status.
 
 ## Executed experiment
 
@@ -28,7 +36,7 @@ user subsequently authorized committing and pushing this review branch. No merge
 | Package | AquaCrop-OSPy 3.1.2; Apache-2.0 metadata/license |
 | Dependencies | All 26 resolved dependencies pinned; NumPy 2.5.5, pandas 3.1.2; `pip check` clean |
 | Crop | Built-in `Tomato`, planted May 1; calendar-day phenology, maturity 110 days; no crop parameter tuning |
-| Executed dates | 1979-05-01 through 1979-07-29 inclusive, 90 daily timesteps |
+| Historical simulation dates | 1979-05-01 through 1979-07-29 inclusive, 90 daily timesteps |
 | Model end boundary | 1979-07-30, exclusive in installed termination routine |
 | Soil | Built-in SandyLoam; 12 compartments × 0.1 m = 1.2 m profile |
 | Initial conditions | Field capacity throughout, theta 0.22 m³/m³; total soil storage 264 mm; no initial surface storage |
@@ -37,6 +45,27 @@ user subsequently authorized committing and pushing this review branch. No merge
 | Irrigation | 100% application efficiency; 100% wet surface; maximum 25 mm/day |
 | Weather | Bundled `tunis_climate.txt`; selected period has 7.1 mm rain; no Bangkok/site calibration |
 | CO₂ | Installed default year-dependent behavior; no override; package pinned |
+
+The original simulation command ran on **2026-12-03 UTC** and the clean-checkout
+review ran on **2026-12-04 UTC**, as recorded in their command sidecars. These
+execution dates are distinct from the historical 1979 weather/simulation dates.
+
+Daily timestamps are **synthetic UTC labels at the end of the model interval**,
+not a verified Tunis weather timezone or an instantaneous sensor measurement.
+The simulated days remain 1979-05-01 through 1979-07-29 inclusive (90 days).
+Their observation labels run from `1979-05-02T00:00:00+00:00` through
+`1979-07-30T00:00:00+00:00`; each label closes the preceding `P1D` interval.
+`spatial_context.time_semantics` distinguishes `end_of_interval_state` (soil
+water content, accumulated biomass and current dry-yield estimate),
+`preceding_interval_total` (irrigation and ET), and `preceding_interval_ratio`
+(the derived transpiration deficit, `1 - Tr/TrPot`, missing when TrPot is zero).
+`timestamp_basis` explicitly identifies the synthetic calendar and unverified
+weather timezone. This follows the Container Water Balance Provider's interval-end
+convention using existing extensible context fields; the nine-field contract,
+consumer and ADR-004 boundary are unchanged. Matching structure does not establish
+equivalent resolution, spatial support or scientific validity.
+Raw weather and water-budget `date` columns remain model-day labels; native row
+counter 0 represents May 1 and maps to the May 2 observation boundary.
 
 The default Tomato rooting maximum is 1 m; the simulated soil is **not a pot**.
 Full initialized compartment properties and state are exported for every scenario.
@@ -158,7 +187,7 @@ stronger perturbation was used to force a desired result. The discrepancy is
 recorded as **one strict expected failure**, not a passing scientific test.
 An upstream issue was not posted because sending it was not requested.
 
-## Validation and evidence
+## Historical validation and evidence
 
 Final command: `./.venv/Scripts/python.exe -m pytest -q -ra -p no:cacheprovider tests --junitxml=evidence/tests.xml`.
 Actual outcome: **43 passed, 1 xfailed**, 1.37 seconds in the recorded run.
@@ -200,9 +229,10 @@ Acceptance tolerances: 1e-8 mm daily, 1e-7 mm cumulative. Tests also inject an
 unbalanced extra 1 mm irrigation and confirm the check detects it. These near-zero
 residuals establish numerical accounting, not real-world accuracy.
 
-Both manifest hashes:
+Both historical manifest hashes (before the timestamp correction):
 `9fda0f3d32749d973d3e3f846a076e217f3ac273cc75566aec8b694e54ad8c89`.
-See [reproducibility.json](evidence/reproducibility.json). Logs/timestamps and PNG
+See [reproducibility.json](evidence/reproducibility.json) for the preserved historical run.
+Current manifests and validation are recorded below. Logs/timestamps and PNG
 are outside this comparison; raw/normalized data, inputs and environment are included.
 No random seed is needed: no stochastic components are used in these runs.
 
@@ -211,6 +241,36 @@ cache warning and actual command outcomes are retained in [BOOTSTRAP.md](evidenc
 The optional plot completed and was visually inspected; [plot.log](evidence/plot.log)
 also records sandbox warnings/errors for matplotlib's user/temp cache and cleanup.
 The image was produced despite those cache errors; no scientific result depends on it.
+
+## Timestamp correction validation
+
+Executed 2026-12-04 UTC on the existing Windows/Python environment. Two independent
+`run.py` processes regenerated all five scenarios; **84/84 artifact hashes match**.
+Compared with verified main `d422f29474893155d66e9f47a13b6bbd8caa0c2c`, **74/84
+artifacts are byte-identical**, including all native outputs, inputs, budgets,
+metadata and numerical summaries. Only the ten observation CSV/JSON files change,
+plus their manifest entries. All **2,700 observation values are exactly unchanged**;
+timestamps advance one day and the two context annotations are added.
+See the [verification script](evidence/timestamp-correction/verify.py) and
+[results](evidence/timestamp-correction/verification.json). Both current manifests
+have SHA-256 `9f8963b8da356fc21d59de70300a1a464b7397a45850b63eaecd1ad62abfda8c`.
+
+Automated result: **53 passed, 1 xfailed, 0 failed in 1.91 s**. The six added cases
+cover all five scenarios' interval endpoints, native row/value alignment, JSON/CSV
+timestamp consistency and mixed use with the Container Water Balance Provider
+through the unchanged consumer/schema. The strict expected failure still exposes
+the stock heat-stress discrepancy. No new dependencies or model changes were made.
+See [test output](evidence/timestamp-correction/tests.log),
+[JUnit](evidence/timestamp-correction/tests.xml) and
+[exact command](evidence/timestamp-correction/tests.command.json).
+The first run's five failures were in the new test's exact comparison of profile
+depth (`1.2` versus `1.2000000000000002`); a tolerance-aware comparison fixed the
+test without changing simulation data. That run is retained in
+[tests-first.log](evidence/timestamp-correction/tests-first.log).
+
+Original execution evidence and pre-merge manifest hashes remain historical records.
+The weather timezone remains unverified; container validity, physical accuracy,
+completed harvest and cross-platform reproducibility remain unestablished.
 
 ## Architecture assessment
 

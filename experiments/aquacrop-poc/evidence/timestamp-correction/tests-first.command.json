@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "../experiments/aquacrop-poc/.venv/Scripts/python.exe",
+    "-m",
+    "pytest",
+    "-q",
+    "-ra",
+    "-p",
+    "no:cacheprovider",
+    "experiments/aquacrop-poc/tests",
+    "--junitxml=experiments/aquacrop-poc/evidence/timestamp-correction/tests.xml"
+  ],
+  "cwd": "C:\\Users\\PC\\Documents\\ChatGPT\\smart-balcony-farming\\.tmp-timestamp-fix",
+  "started_utc": "2026-12-04T05:01:18.056514+00:00",
+  "finished_utc": "2026-12-04T05:01:20.306951+00:00",
+  "exit_code": 1
+}

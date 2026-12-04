@@ -126,6 +126,61 @@ def test_provider_replacement_and_per_metric_selection():
     assert mixed['soil_water_content']['provider_ids'] == ['mock:replay']
     assert mixed['biomass']['provider_ids'] == ['aquacrop-3.1.2:baseline']
 
+
+@pytest.mark.parametrize('name', SCENARIOS)
+def test_interval_end_timestamps_and_native_values(name):
+    from datetime import datetime, timedelta
+    a = adapter(name)
+    exported = json.loads((ROOT / 'results' / name / 'observations.json').read_text())
+    csv = read(name, 'observations.csv')
+    weather_dates = pd.to_datetime(read(name, 'weather.csv').Date)
+    start = datetime.fromisoformat('1979-05-01T00:00:00+00:00')
+    for metric in METRICS:
+        records = a.observations(metric)
+        saved = [o for o in exported if o['metric'] == metric]
+        assert len(records) == len(saved) == 90
+        expected = ('preceding_interval_total' if metric in {'irrigation_depth', 'evapotranspiration'}
+                    else 'preceding_interval_ratio' if metric == 'transpiration_deficit_fraction'
+                    else 'end_of_interval_state')
+        for i, (record, stored) in enumerate(zip(records, saved)):
+            end = datetime.fromisoformat(record.timestamp)
+            assert end == start + timedelta(days=i + 1)
+            assert (end - timedelta(days=1)).date() == weather_dates.iloc[i].date()
+            assert stored['timestamp'] == record.timestamp
+            assert stored['spatial_context'] == pytest.approx(record.spatial_context)
+            assert record.spatial_context['time_semantics'] == expected
+            assert record.spatial_context['timestamp_basis'] == 'synthetic_UTC_model_calendar; weather_timezone_unverified'
+            if record.value is None:
+                assert stored['value'] is None
+            else:
+                assert stored['value'] == pytest.approx(record.value, abs=1e-12)
+        assert records[-1].timestamp == '1979-07-30T00:00:00+00:00'
+        assert csv.loc[csv.metric == metric, 'timestamp'].tolist() == [o.timestamp for o in records]
+    # Daily totals and accumulated states retain the native row alignment.
+    np.testing.assert_allclose([o.value for o in a.observations('irrigation_depth')], a.flux.IrrDay)
+    np.testing.assert_allclose([o.value for o in a.observations('evapotranspiration')], a.flux.Es + a.flux.Tr)
+    np.testing.assert_allclose([o.value for o in a.observations('biomass')], a.growth.biomass / 100)
+    np.testing.assert_allclose([o.value for o in a.observations('dry_yield')], a.growth.DryYield)
+
+def test_container_interval_convention_and_shared_consumer():
+    import importlib.util
+    folder = ROOT.parent / 'container-water-balance-poc'
+    spec = importlib.util.spec_from_file_location('container_provider', folder / 'provider.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    run = json.loads((folder / 'results/balances.json').read_text())[0]
+    container = module.ContainerWaterBalanceProvider(run)
+    aqua = adapter()
+    for metric in ('soil_water_content', 'irrigation_depth', 'evapotranspiration'):
+        a, c = aqua.observations(metric)[0], container.observations(metric)[0]
+        assert a.spatial_context['time_semantics'] == c.spatial_context['time_semantics']
+        SCHEMA.validate(c.to_dict())
+        assert a.unit == c.unit
+    mixed = summarize({'soil_water_content': container, 'biomass': aqua})
+    assert mixed['soil_water_content']['source_types'] == ['simulation']
+    assert mixed['biomass']['valid_count'] == 90
+
+
 def test_mock_consumer_without_optional_dependencies():
     code = """
 from consumer import summarize
