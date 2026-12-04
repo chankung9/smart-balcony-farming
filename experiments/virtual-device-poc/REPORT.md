@@ -31,7 +31,10 @@ Offline settings used for all commands: `GOPROXY=off`, `GOSUMDB=off`,
 `GOTOOLCHAIN=local`, and `GOVCS=*:off`. Two successive `go run .` executions
 produced the same SHA-256 for `results/events.json`:
 `1806e4662a8d9829041f1afeee9806978f3d76b2b2728deb7021686e9db05a74`.
-Clean-checkout verification: pending.
+A detached worktree at the committed snapshot passed `go test -count=1 .`,
+`go vet .` and two `go run .` executions with the same hash. The POC marks
+generated results as byte-preserved in `.gitattributes`, so Windows checkout
+line endings do not alter the evidence.
 
 ## Acceptance criteria
 
@@ -45,6 +48,8 @@ Clean-checkout verification: pending.
   recovery-error test.
 - Offline execution and standard-library-only dependency: the tests, vet and
   replay commands passed with module/network access disabled.
+- Clean-checkout replay: passed in a detached worktree from the committed
+  snapshot, with matching repeated output hashes.
 - Existing POCs unchanged: verify using the final branch diff.
 
 ## Limitations
