@@ -1,0 +1,9 @@
+{
+  "seed": 20261204,
+  "noise_stddev": 0.008,
+  "bias": 0.015,
+  "resolution": 0.01,
+  "missing_probability": 0.03,
+  "invalid_probability": 0.02,
+  "stuck_intervals": [[45, 54]]
+}
