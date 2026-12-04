@@ -2,7 +2,7 @@
 
 **Outcome: useful as an isolated daily simulation adapter; not approved as a balcony
 automation input or a validated container model.** Five scenarios actually ran for
-90 days. The final test suite records **43 passed, 1 expected failure** exposing an
+90 days. The original test suite recorded **43 passed, 1 expected failure** exposing an
 upstream heat-stress discrepancy. Read [REPORT.md](REPORT.md) before using results.
 
 All results are simulated, using the bundled Tunis example, not Bangkok weather or
@@ -22,7 +22,7 @@ From this directory, with a working CPython 3.12 executable:
 
 ```powershell
 python -m venv .venv
-./.venv/Scripts/python.exe -m pip install -r requirements.txt
+./.venv/Scripts/python.exe -m pip install --index-url https://pypi.org/simple --only-binary=:all: -r requirements.txt
 ./.venv/Scripts/python.exe record_command.py evidence/pip-check.log ./.venv/Scripts/python.exe -m pip check
 ./.venv/Scripts/python.exe record_command.py evidence/simulation.log ./.venv/Scripts/python.exe run.py
 ./.venv/Scripts/python.exe record_command.py evidence/repeat.log ./.venv/Scripts/python.exe run.py --output results-repeat
@@ -38,6 +38,24 @@ Run both simulation commands before tests: the suite checks the second run's act
 and combined stdout/stderr. Re-running these commands replaces generated evidence files.
 `probe.py` preserves an intentionally uncorrected initial date-boundary probe; use
 `run.py` for the corrected 90-day experiment.
+
+For a clean-checkout review, clone `feature/aquacrop-poc` to a new directory, verify
+`git status --porcelain` is empty, and create a fresh virtual environment there.
+Before running, move the committed `results` and `evidence` directories to an
+ignored `.tmp` directory. Run the commands above to regenerate all 84 result
+artifacts, the manifest, installed-source audit, heat diagnostic and figure from
+scratch. Compare regenerated results to the saved committed manifest as well as
+the independent repeat. Byte equality is tested on the documented Windows/Python
+environment; cross-platform byte equality is not claimed.
+
+Historical bootstrap, probe, failed-command and dependency-install logs are
+records of earlier execution, not simulation inputs or reproducible outputs.
+They are retained for traceability; fresh execution produces new timestamps and
+absolute paths. The figure is regenerated, but its binary hash is not a numerical
+reproducibility criterion. See [PREMERGE_REVIEW.md](PREMERGE_REVIEW.md) for the latest
+review evidence and [ADR-004](../../docs/decisions/ADR-004-experimental-observation-providers.md)
+for the optional-provider boundary. Pytest is pinned to 9.0.3 to address
+[GHSA-6w46-j5rx-g56g](https://github.com/advisories/GHSA-6w46-j5rx-g56g).
 
 ## Files to review
 

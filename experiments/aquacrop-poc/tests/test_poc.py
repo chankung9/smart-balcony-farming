@@ -2,6 +2,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 import sys
+import subprocess
 
 import numpy as np
 import pandas as pd
@@ -125,6 +126,17 @@ def test_provider_replacement_and_per_metric_selection():
     assert mixed['soil_water_content']['provider_ids'] == ['mock:replay']
     assert mixed['biomass']['provider_ids'] == ['aquacrop-3.1.2:baseline']
 
+def test_mock_consumer_without_optional_dependencies():
+    code = """
+from consumer import summarize
+from providers import MockProvider
+assert summarize({'soil_water_content': MockProvider([])})['soil_water_content']['mean'] is None
+import sys
+assert 'aquacrop' not in sys.modules
+assert 'pandas' not in sys.modules
+"""
+    subprocess.run([sys.executable, '-S', '-c', code], cwd=ROOT, check=True)
+
 @pytest.mark.parametrize('changes', [
     {'value': float('nan')}, {'value': float('inf')}, {'value': -0.1}, {'value': 1.1},
     {'value': True}, {'value': '0.2'}, {'unit': '%'}, {'timestamp': '1979-05-01'},
@@ -178,6 +190,12 @@ def test_json_schema_rejects_wrong_unit_and_missing_fields():
     bad = mock_record().to_dict()
     del bad['provider_id']
     with pytest.raises(ValidationError): SCHEMA.validate(bad)
+
+@pytest.mark.parametrize('resolution', ['Pgarbage', 'P0D', 'PT0H'])
+def test_schema_and_runtime_reject_invalid_resolution(resolution):
+    bad = mock_record().to_dict() | {'temporal_resolution': resolution}
+    with pytest.raises(ValidationError): SCHEMA.validate(bad)
+    with pytest.raises(ValueError): Observation(**bad)
 
 def test_manifest_integrity_and_independent_rerun():
     first = json.loads((ROOT / 'results/manifest.json').read_text())

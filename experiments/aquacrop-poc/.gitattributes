@@ -1,3 +1,4 @@
 # Preserve captured evidence and SHA-256-covered artifacts byte for byte.
 results/** -text
 evidence/** -text
+scenarios.json text eol=lf

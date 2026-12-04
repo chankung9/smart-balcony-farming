@@ -1,9 +1,12 @@
 """Create a static review figure from saved executed rows; never reruns the model."""
+import os
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent
+os.environ.setdefault('MPLCONFIGDIR', str(ROOT / '.tmp' / 'matplotlib'))
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import pandas as pd
-from run import ROOT
 
 names = ['baseline', 'no_irrigation', 'scheduled_irrigation', 'water_stress', 'high_temperature']
 fig, axes = plt.subplots(2, 2, figsize=(12, 7.5), constrained_layout=True)

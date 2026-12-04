@@ -12,7 +12,7 @@ if __name__ == '__main__':
     started = datetime.datetime.now(datetime.timezone.utc).isoformat()
     result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     output = result.stdout.decode('utf-8', errors='replace')
-    destination.write_text(output, encoding='utf-8')
+    destination.write_bytes(result.stdout)
     destination.with_suffix('.command.json').write_text(json.dumps({
         'argv': command, 'cwd': str(Path.cwd()), 'started_utc': started,
         'finished_utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
