@@ -1,14 +1,16 @@
 # AquaCrop-OSPy POC
 
-**Outcome: useful as an isolated daily simulation adapter; not approved as a balcony
-automation input or a validated container model.** Five scenarios actually ran for
-90 days. The original test suite recorded **43 passed, 1 expected failure** exposing an
-upstream heat-stress discrepancy. Read [REPORT.md](REPORT.md) before using results.
+**Status: Complete as an isolated experimental POC.** Merged into `main` at
+`a7e23b8c68deefc6bca44fa89690901c08e3b940`. The result is useful as a daily
+simulation adapter; it is not approved as a balcony automation input or a
+validated container model. Five scenarios actually ran for 90 days. The final
+test suite recorded **47 passed, 1 expected failure** exposing an upstream
+heat-stress discrepancy. Read [REPORT.md](REPORT.md) before using results.
 
 All results are simulated, using the bundled Tunis example, not Bangkok weather or
 physical measurements. No production files, firmware, dashboard, actuator or engine
-were implemented. Review branch: `feature/aquacrop-poc`; publication authorized by
-the user after local evaluation. No merge into main.
+were implemented. The merged feature branch is retained as provenance; its review
+and test evidence is documented below.
 
 ## Reproduce
 
