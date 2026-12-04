@@ -1,0 +1,12 @@
+{
+  "config": {"volume_l": 10, "area_m2": 0.05, "capacity_vwc": 0.45, "saturation_vwc": 0.65, "initial_vwc": 0.4},
+  "start": "2026-01-01T00:00:00+07:00",
+  "hours": 120,
+  "scenarios": [
+    {"name": "normal_drying", "step_minutes": 60, "et_mm_day": 6, "rain_mm_day": 0, "irrigation": []},
+    {"name": "scheduled_irrigation", "step_minutes": 60, "et_mm_day": 6, "rain_mm_day": 0, "irrigation": [{"hour": 24, "litres": 0.5}, {"hour": 72, "litres": 0.5}]},
+    {"name": "excessive_irrigation", "step_minutes": 60, "et_mm_day": 6, "rain_mm_day": 0, "irrigation": [{"hour": 24, "litres": 5}, {"hour": 72, "litres": 5}]},
+    {"name": "increased_et", "step_minutes": 60, "et_mm_day": 12, "rain_mm_day": 0, "irrigation": []},
+    {"name": "scheduled_15min", "step_minutes": 15, "et_mm_day": 6, "rain_mm_day": 0, "irrigation": [{"hour": 24, "litres": 0.5}, {"hour": 72, "litres": 0.5}]}
+  ]
+}
