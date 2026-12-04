@@ -1,0 +1,11 @@
+[
+  {"sequence":0,"kind":"observation","logical_time":"0s","observation":{"timestamp":"2026-01-01T01:00:00+07:00","quality_status":"valid","value":0.42}},
+  {"sequence":1,"kind":"observation","logical_time":"1s","observation":{"timestamp":"2026-01-01T02:00:00+07:00","quality_status":"valid","value":0.41000000000000003}},
+  {"sequence":2,"kind":"observation","logical_time":"2s","observation":{"timestamp":"2026-01-01T03:00:00+07:00","quality_status":"valid","value":0.4}},
+  {"sequence":3,"kind":"fault","logical_time":"3s","error":"injected transient device fault"},
+  {"sequence":3,"kind":"recovery","logical_time":"3s"},
+  {"sequence":3,"kind":"observation","logical_time":"3s","observation":{"timestamp":"2026-01-01T19:00:00+07:00","quality_status":"missing","value":null}},
+  {"sequence":4,"kind":"observation","logical_time":"4s","observation":{"timestamp":"2026-01-02T15:00:00+07:00","quality_status":"invalid","value":null}},
+  {"sequence":5,"kind":"observation","logical_time":"5s","observation":{"timestamp":"2026-01-02T16:00:00+07:00","quality_status":"valid","value":0.41000000000000003}},
+  {"sequence":6,"kind":"observation","logical_time":"6s","observation":{"timestamp":"2026-01-02T17:00:00+07:00","quality_status":"valid","value":0.4}}
+]

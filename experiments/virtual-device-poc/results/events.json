@@ -1,0 +1,181 @@
+[
+  {
+    "sequence": 0,
+    "kind": "observation",
+    "logical_time": "0s",
+    "observation": {
+      "metric": "soil_water_content",
+      "value": 0.42,
+      "unit": "m3/m3",
+      "timestamp": "2026-01-01T01:00:00+07:00",
+      "provider_id": "virtual-sensor-v1:container-water-balance-v1",
+      "source_type": "simulation",
+      "quality_status": "valid",
+      "spatial_context": {
+        "site_id": "balcony-experiment-01",
+        "support": "whole-container-substrate",
+        "virtual_sensor": {
+          "kind": "synthetic_measurement",
+          "upstream_provider_id": "container-water-balance-v1",
+          "upstream_source_type": "simulation"
+        }
+      },
+      "temporal_resolution": "PT60M"
+    }
+  },
+  {
+    "sequence": 1,
+    "kind": "observation",
+    "logical_time": "1s",
+    "observation": {
+      "metric": "soil_water_content",
+      "value": 0.41000000000000003,
+      "unit": "m3/m3",
+      "timestamp": "2026-01-01T02:00:00+07:00",
+      "provider_id": "virtual-sensor-v1:container-water-balance-v1",
+      "source_type": "simulation",
+      "quality_status": "valid",
+      "spatial_context": {
+        "site_id": "balcony-experiment-01",
+        "support": "whole-container-substrate",
+        "virtual_sensor": {
+          "kind": "synthetic_measurement",
+          "upstream_provider_id": "container-water-balance-v1",
+          "upstream_source_type": "simulation"
+        }
+      },
+      "temporal_resolution": "PT60M"
+    }
+  },
+  {
+    "sequence": 2,
+    "kind": "observation",
+    "logical_time": "2s",
+    "observation": {
+      "metric": "soil_water_content",
+      "value": 0.4,
+      "unit": "m3/m3",
+      "timestamp": "2026-01-01T03:00:00+07:00",
+      "provider_id": "virtual-sensor-v1:container-water-balance-v1",
+      "source_type": "simulation",
+      "quality_status": "valid",
+      "spatial_context": {
+        "site_id": "balcony-experiment-01",
+        "support": "whole-container-substrate",
+        "virtual_sensor": {
+          "kind": "synthetic_measurement",
+          "upstream_provider_id": "container-water-balance-v1",
+          "upstream_source_type": "simulation"
+        }
+      },
+      "temporal_resolution": "PT60M"
+    }
+  },
+  {
+    "sequence": 3,
+    "kind": "fault",
+    "logical_time": "3s",
+    "error": "injected transient device fault"
+  },
+  {
+    "sequence": 3,
+    "kind": "recovery",
+    "logical_time": "3s"
+  },
+  {
+    "sequence": 3,
+    "kind": "observation",
+    "logical_time": "3s",
+    "observation": {
+      "metric": "soil_water_content",
+      "value": null,
+      "unit": "m3/m3",
+      "timestamp": "2026-01-01T19:00:00+07:00",
+      "provider_id": "virtual-sensor-v1:container-water-balance-v1",
+      "source_type": "simulation",
+      "quality_status": "missing",
+      "spatial_context": {
+        "site_id": "balcony-experiment-01",
+        "support": "whole-container-substrate",
+        "virtual_sensor": {
+          "kind": "synthetic_measurement",
+          "upstream_provider_id": "container-water-balance-v1",
+          "upstream_source_type": "simulation"
+        }
+      },
+      "temporal_resolution": "PT60M"
+    }
+  },
+  {
+    "sequence": 4,
+    "kind": "observation",
+    "logical_time": "4s",
+    "observation": {
+      "metric": "soil_water_content",
+      "value": null,
+      "unit": "m3/m3",
+      "timestamp": "2026-01-02T15:00:00+07:00",
+      "provider_id": "virtual-sensor-v1:container-water-balance-v1",
+      "source_type": "simulation",
+      "quality_status": "invalid",
+      "spatial_context": {
+        "site_id": "balcony-experiment-01",
+        "support": "whole-container-substrate",
+        "virtual_sensor": {
+          "kind": "synthetic_measurement",
+          "upstream_provider_id": "container-water-balance-v1",
+          "upstream_source_type": "simulation"
+        }
+      },
+      "temporal_resolution": "PT60M"
+    }
+  },
+  {
+    "sequence": 5,
+    "kind": "observation",
+    "logical_time": "5s",
+    "observation": {
+      "metric": "soil_water_content",
+      "value": 0.41000000000000003,
+      "unit": "m3/m3",
+      "timestamp": "2026-01-02T16:00:00+07:00",
+      "provider_id": "virtual-sensor-v1:container-water-balance-v1",
+      "source_type": "simulation",
+      "quality_status": "valid",
+      "spatial_context": {
+        "site_id": "balcony-experiment-01",
+        "support": "whole-container-substrate",
+        "virtual_sensor": {
+          "kind": "synthetic_measurement",
+          "upstream_provider_id": "container-water-balance-v1",
+          "upstream_source_type": "simulation"
+        }
+      },
+      "temporal_resolution": "PT60M"
+    }
+  },
+  {
+    "sequence": 6,
+    "kind": "observation",
+    "logical_time": "6s",
+    "observation": {
+      "metric": "soil_water_content",
+      "value": 0.4,
+      "unit": "m3/m3",
+      "timestamp": "2026-01-02T17:00:00+07:00",
+      "provider_id": "virtual-sensor-v1:container-water-balance-v1",
+      "source_type": "simulation",
+      "quality_status": "valid",
+      "spatial_context": {
+        "site_id": "balcony-experiment-01",
+        "support": "whole-container-substrate",
+        "virtual_sensor": {
+          "kind": "synthetic_measurement",
+          "upstream_provider_id": "container-water-balance-v1",
+          "upstream_source_type": "simulation"
+        }
+      },
+      "temporal_resolution": "PT60M"
+    }
+  }
+]
