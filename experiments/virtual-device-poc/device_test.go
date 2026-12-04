@@ -170,6 +170,38 @@ func TestRecoveryErrorsAreReturned(t *testing.T) {
 	}
 }
 
+type failedRetryDevice struct {
+	sends    int
+	recovers int
+}
+
+func (d *failedRetryDevice) Send(int, time.Duration, Observation) error {
+	d.sends++
+	if d.sends == 1 {
+		return errors.New("initial send failed")
+	}
+	return errors.New("retry failed")
+}
+
+func (d *failedRetryDevice) Recover(time.Duration) error {
+	d.recovers++
+	return nil
+}
+
+func TestSuccessfulRecoveryWithFailedRetryReturnsError(t *testing.T) {
+	device := &failedRetryDevice{}
+	events, err := Replay(device, testFixture(t)[:1], ReplayConfig{Interval: time.Second})
+	if err == nil || err.Error() != "retry observation 0 after recovery: retry failed" {
+		t.Fatalf("unexpected retry result: %v", err)
+	}
+	if device.sends != 2 || device.recovers != 1 {
+		t.Fatalf("unexpected device calls after failed retry: %#v", device)
+	}
+	if len(events) != 2 || events[0].Kind != "fault" || events[1].Kind != "recovery" {
+		t.Fatalf("failed retry was reported as a successful observation: %#v", events)
+	}
+}
+
 func TestInvalidObservationDoesNotReachDevice(t *testing.T) {
 	observations := testFixture(t)[:1]
 	observations[0].Value = nil

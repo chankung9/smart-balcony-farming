@@ -22,7 +22,9 @@ simulation, APIs, dashboards, databases and changes to existing POCs.
 missing and invalid records from the committed
 `experiments/virtual-sensor-adapter-poc/results/comparison.csv`; it carries the
 adapter's provider, synthetic provenance, support and resolution metadata in
-the full observation shape.
+the full observation shape. Compatibility is demonstrated by representative
+contract-shaped fixtures only; this POC does not invoke or directly integrate
+with the Python adapter.
 
 `Device` exposes only `Send` and `Recover`. `Replay` validates the complete
 input before calling the device, assigns each record a logical execution time
@@ -34,7 +36,14 @@ error. `VirtualDevice` supplies a deterministic one-shot fault for the fixture.
 Quality is carried as-is: valid numeric zero remains a measurement, and
 missing, invalid and unsupported observations require null values. Repeated
 values stay valid; no stuck-value detector is implied. Source timestamps must
-be strictly increasing. Logical times are replay offsets, not wall-clock times.
+be strictly increasing. Equal timestamps, including multiple observations for
+the same timestamp, are rejected; there is no tie-breaking rule. Logical times
+are replay offsets, not wall-clock times.
+
+The expected-event fixture comparison checks selected fields: event sequence,
+kind, logical time, error message, and each observation's timestamp, quality
+status and value. Separate tests compare the complete input observation,
+including unit and all metadata, with the replay event.
 
 ## Acceptance criteria
 
@@ -49,15 +58,17 @@ be strictly increasing. Logical times are replay offsets, not wall-clock times.
   transient failure, recovery and retry.
 - [x] Compare fixed expected events with actual replay output.
 - [x] Run focused tests, vet and replay; verify repeated artifact hashes.
-- [ ] Run tests, vet and replay from a clean checkout; record results in
+- [x] Run tests, vet and replay from a clean checkout; record results in
   `REPORT.md`.
-- [ ] Commit and push this feature branch for technical review.
+- [x] Commit and push this feature branch for technical review; remote branch
+  was verified at `88c8811756908cb30d2963947f01980600330a9b` before corrections.
 
 ## Assumptions and limitations
 
 The adapter CSV omits some observation-contract metadata. The committed fixture
 adds those fields based on the adapter's documented provenance and existing
-observation contract; it is not an exporter from the Python implementation.
+observation contract; this is representative fixture compatibility, not direct
+Python adapter integration.
 Logical time is deliberately independent of the source interval. A simulated
 send fault is not a hardware fault model. There is no concurrent device input,
 real-time scheduler, persistence guarantee, physical behavior, firmware

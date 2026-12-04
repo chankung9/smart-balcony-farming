@@ -9,12 +9,20 @@ feedback semantics need a separate decision.
 
 ## Implementation and data flow
 
-The committed observation fixture is based on selected valid, missing and
-invalid outputs of the existing Virtual Sensor Adapter. Its events pass through
-the replaceable `Device` interface, with logical execution offsets computed
-from input order. A deterministic transient fault exercises fault reporting,
-recovery and retry. Source timestamps and full observation metadata are
-retained, and the actual event trace is compared with a fixed expected trace.
+The committed observation fixture uses representative valid, missing and
+invalid outputs from the existing Virtual Sensor Adapter's comparison CSV,
+mapped into the observation contract. Compatibility is fixture-based; the Go
+POC does not invoke or directly integrate with the Python adapter. Events pass
+through the replaceable `Device` interface, with logical execution offsets
+computed from input order. A deterministic transient fault exercises fault
+reporting, recovery and retry. Source timestamps and full observation metadata
+are retained.
+
+Expected-event comparison validates selected fields only: event sequence, kind,
+logical time, error message, and observation timestamp, quality status and
+value. Separate tests compare the complete observation, including units,
+provider/source, spatial and synthetic provenance, and temporal resolution,
+against its input.
 
 ## Validation evidence
 
@@ -23,7 +31,7 @@ standard library.
 
 | Command (from this directory) | Result |
 |---|---|
-| `go test -count=1 -v .` | Passed; 9 tests. |
+| `go test -count=1 -v .` | Passed; 10 tests, including successful recovery followed by a failed retry. |
 | `go vet .` | Passed. |
 | `go run .` | Passed; 7 observations and 9 events matched the fixed trace. |
 
@@ -31,21 +39,26 @@ Offline settings used for all commands: `GOPROXY=off`, `GOSUMDB=off`,
 `GOTOOLCHAIN=local`, and `GOVCS=*:off`. Two successive `go run .` executions
 produced the same SHA-256 for `results/events.json`:
 `1806e4662a8d9829041f1afeee9806978f3d76b2b2728deb7021686e9db05a74`.
-A detached worktree at the committed snapshot passed `go test -count=1 .`,
-`go vet .` and two `go run .` executions with the same hash. The POC marks
-generated results as byte-preserved in `.gitattributes`, so Windows checkout
-line endings do not alter the evidence.
+Before the review corrections, a detached worktree at commit
+`88c8811756908cb30d2963947f01980600330a9b` passed `go test -count=1 .`,
+`go vet .` and two `go run .` executions with the same hash. Correction
+validation in the current worktree passed the same checks and repeated the
+same artifact hash. A clean-worktree rerun on the corrected commit is pending.
+The POC marks generated results as byte-preserved in
+`.gitattributes`, so Windows checkout line endings do not alter the evidence.
 
 ## Acceptance criteria
 
 - Adapter observation compatibility and metadata preservation: covered by
   fixture-shape validation and replay tests.
 - Ordering, logical timing and deterministic output: covered by replay tests
-  and the fixed expected event trace.
+  and the fixed expected event trace. Timestamps must be strictly increasing;
+  equal timestamps and multiple observations sharing one timestamp are
+  rejected, with no tie-break behavior supported.
 - Valid zero, missing, invalid, unsupported and repeated-value semantics:
   covered by validation tests.
-- Fault reporting, recovery and retry: covered by fixed event trace and
-  recovery-error test.
+- Fault reporting, successful recovery/retry and failed retry: covered by
+  fixed event trace and recovery/retry failure tests.
 - Offline execution and standard-library-only dependency: the tests, vet and
   replay commands passed with module/network access disabled.
 - Clean-checkout replay: passed in a detached worktree from the committed
@@ -56,7 +69,8 @@ line endings do not alter the evidence.
 
 The adapter CSV does not itself contain all fields in the observation
 contract. The local fixture adds documented provider and synthetic provenance
-fields; it is representative, not generated dynamically by the Python adapter.
+fields; it is representative and does not establish direct Python adapter
+integration.
 The transient fault is injected by the host-side virtual device. This POC
 validates neither hardware behavior nor firmware, sensor accuracy, real-time
 scheduling, stuck-value detection, closed-loop model feedback or safety.
@@ -65,10 +79,9 @@ scheduling, stuck-value detection, closed-loop model feedback or safety.
 
 - Issue: https://github.com/chankung9/smart-balcony-farming/issues/9
 - Branch: `feature/virtual-device-poc`
-- Commit: committed locally; see `git log` for the implementation and
-  verification commits.
-- Push verification: not pushed. `git push --set-upstream origin
-  feature/virtual-device-poc` failed because Git has no usable credential and
-  prompting is disabled. `git ls-remote` confirmed no remote branch exists.
-  Authenticate Git in this environment, then push this branch; no merge or
-  issue closure was performed.
+- Review baseline: remote branch verified at
+  `88c8811756908cb30d2963947f01980600330a9b` before the requested corrections.
+- Clean-checkout verification: pending for the corrected commit.
+- Correction commit: pending.
+- Push verification: pending for the corrected commit; no merge or issue
+  closure was performed.

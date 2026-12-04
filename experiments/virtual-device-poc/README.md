@@ -23,14 +23,18 @@ with `fixtures/expected-events.json`, and writes `results/events.json`.
 
 The fixture uses representative records from the existing
 `experiments/virtual-sensor-adapter-poc/results/comparison.csv` and includes
-their observation-contract provenance fields. Expected events verify source
-timestamps, quality/value state, order, logical time, and injected transient
-fault/recovery. Tests separately compare the complete metadata to input.
+their observation-contract provenance fields. This demonstrates compatibility
+through fixtures; it does not invoke or directly integrate with the Python
+adapter. Expected-event comparison validates selected fields: sequence, event
+kind, logical time, error, source timestamp, quality and value. Separate tests
+compare full observation metadata, including units and provenance, with input.
 
 ## Semantics
 
 - Source timestamps must parse with an explicit RFC 3339 offset and be strictly
-  increasing; invalid inputs are rejected before device calls.
+  increasing; invalid inputs are rejected before device calls. Equal timestamps
+  and multiple observations sharing a timestamp are not supported; no
+  tie-breaking behavior is defined.
 - Logical time is `record index × configured interval`. Replay does not sleep,
   resample or alter source timestamps.
 - Valid zero is numeric zero. Missing, invalid and unsupported values are null;
