@@ -50,7 +50,7 @@ line endings do not alter the evidence.
   replay commands passed with module/network access disabled.
 - Clean-checkout replay: passed in a detached worktree from the committed
   snapshot, with matching repeated output hashes.
-- Existing POCs unchanged: verify using the final branch diff.
+- Existing POCs unchanged: confirmed; all committed files are within this POC.
 
 ## Limitations
 
@@ -65,5 +65,10 @@ scheduling, stuck-value detection, closed-loop model feedback or safety.
 
 - Issue: https://github.com/chankung9/smart-balcony-farming/issues/9
 - Branch: `feature/virtual-device-poc`
-- Commit: pending
-- Push verification: pending
+- Commit: committed locally; see `git log` for the implementation and
+  verification commits.
+- Push verification: not pushed. `git push --set-upstream origin
+  feature/virtual-device-poc` failed because Git has no usable credential and
+  prompting is disabled. `git ls-remote` confirmed no remote branch exists.
+  Authenticate Git in this environment, then push this branch; no merge or
+  issue closure was performed.
