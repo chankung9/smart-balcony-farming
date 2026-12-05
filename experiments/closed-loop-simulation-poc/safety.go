@@ -14,12 +14,11 @@ type SafetyConfig struct {
 const maxSafeCooldownMinutes = int64((1<<63 - 1) / int64(time.Minute))
 
 type SafetyGuard struct {
-	config         SafetyConfig
-	flowRateLMin   float64
-	logicalDay     int
-	dailyDelivered float64
-	lastPumpEnd    time.Duration
-	hasPumpEnd     bool
+	config              SafetyConfig
+	flowRateLMin        float64
+	dailyDeliveredByDay map[int64]float64
+	lastPumpEnd         time.Duration
+	hasPumpEnd          bool
 }
 
 func NewSafetyGuard(config SafetyConfig, flowRateLMin float64) (*SafetyGuard, error) {
@@ -29,10 +28,12 @@ func NewSafetyGuard(config SafetyConfig, flowRateLMin float64) (*SafetyGuard, er
 		!finiteValue(flowRateLMin) || flowRateLMin <= 0 {
 		return nil, fmt.Errorf("invalid safety or pump configuration")
 	}
-	return &SafetyGuard{config: config, flowRateLMin: flowRateLMin}, nil
+	return &SafetyGuard{
+		config: config, flowRateLMin: flowRateLMin, dailyDeliveredByDay: map[int64]float64{},
+	}, nil
 }
 
-func (g *SafetyGuard) Validate(observation Observation, command Command, now, interval time.Duration) error {
+func (g *SafetyGuard) Validate(observation Observation, command Command, logicalStart, remainingInterval time.Duration) error {
 	if g == nil {
 		return fmt.Errorf("safety guard is required")
 	}
@@ -51,33 +52,64 @@ func (g *SafetyGuard) Validate(observation Observation, command Command, now, in
 	if command.DurationSecond <= 0 || command.DurationSecond > g.config.MaxPumpDurationSeconds {
 		return fmt.Errorf("pump duration exceeds the configured maximum")
 	}
-	if interval <= 0 || command.DurationSecond > int(interval/time.Second) {
+	if logicalStart < 0 || remainingInterval <= 0 || command.DurationSecond > int(remainingInterval/time.Second) {
 		return fmt.Errorf("action duration exceeds the simulation interval")
 	}
-	day := int(now / (24 * time.Hour))
-	if day != g.logicalDay {
-		g.logicalDay = day
-		g.dailyDelivered = 0
-	}
-	if g.hasPumpEnd && now-g.lastPumpEnd < time.Duration(g.config.MinimumCooldownMinutes)*time.Minute {
+	if g.hasPumpEnd && logicalStart-g.lastPumpEnd < time.Duration(g.config.MinimumCooldownMinutes)*time.Minute {
 		return fmt.Errorf("minimum pump cooldown has not elapsed")
 	}
-	projected := float64(command.DurationSecond) * g.flowRateLMin / 60
-	if !finiteValue(projected) || g.dailyDelivered+projected > g.config.MaxDailyDeliveredL {
-		return fmt.Errorf("maximum daily delivered water would be exceeded")
+	duration := time.Duration(command.DurationSecond) * time.Second
+	if err := g.checkDailyLimit(logicalStart, duration); err != nil {
+		return err
 	}
 	return nil
 }
 
-func (g *SafetyGuard) RecordDelivery(now time.Duration, actualDurationSeconds int, deliveredL float64) {
-	day := int(now / (24 * time.Hour))
-	if day != g.logicalDay {
-		g.logicalDay = day
-		g.dailyDelivered = 0
+func (g *SafetyGuard) checkDailyLimit(logicalStart, duration time.Duration) error {
+	end := logicalStart + duration
+	for cursor := logicalStart; cursor < end; {
+		day := int64(cursor / (24 * time.Hour))
+		nextDay := time.Duration(day+1) * 24 * time.Hour
+		segmentEnd := end
+		if nextDay < segmentEnd {
+			segmentEnd = nextDay
+		}
+		segmentDuration := segmentEnd - cursor
+		projected := float64(segmentDuration) / float64(time.Minute) * g.flowRateLMin
+		if !finiteValue(projected) ||
+			g.dailyDeliveredByDay[day]+projected > g.config.MaxDailyDeliveredL {
+			return fmt.Errorf("maximum daily delivered water would be exceeded")
+		}
+		cursor = segmentEnd
+	}
+	return nil
+}
+
+func (g *SafetyGuard) RecordDelivery(logicalStart time.Duration, actualDurationSeconds int, deliveredL float64) {
+	if actualDurationSeconds <= 0 || deliveredL <= 0 {
+		return
+	}
+	duration := time.Duration(actualDurationSeconds) * time.Second
+	end := logicalStart + duration
+	remainingWater := deliveredL
+	for cursor := logicalStart; cursor < end; {
+		day := int64(cursor / (24 * time.Hour))
+		nextDay := time.Duration(day+1) * 24 * time.Hour
+		segmentEnd := end
+		if nextDay < segmentEnd {
+			segmentEnd = nextDay
+		}
+		segmentDuration := segmentEnd - cursor
+		water := remainingWater
+		if segmentEnd != end {
+			water = deliveredL * float64(segmentDuration) / float64(duration)
+			remainingWater -= water
+		}
+		g.dailyDeliveredByDay[day] += water
+		cursor = segmentEnd
 	}
 	if deliveredL > 0 {
-		g.dailyDelivered += deliveredL
-		g.lastPumpEnd = now + time.Duration(actualDurationSeconds)*time.Second
+		g.lastPumpEnd = end
 		g.hasPumpEnd = true
 	}
 }

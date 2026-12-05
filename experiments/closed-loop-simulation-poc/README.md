@@ -42,6 +42,14 @@ delivered irrigation, rain, and ET for that same interval. Local interval
 records retain the observation, policy decision, requested and actual watering,
 rejections, water-balance values, telemetry outcome, and fault events.
 
+Within an interval, each accepted action starts at the preceding action's
+actual end offset. A completed action advances the timeline by its requested
+duration; a partial actuator failure advances it only by actual runtime. A
+safety-rejected command records its start and proposed end but consumes no
+interval time, so later, shorter commands may still fit. Cooldown is measured
+from the previous action's actual end. The environmental model advances once
+after all accepted actions, using only total actual delivery.
+
 The Go observation provider maps model VWC to the existing
 `soil_water_content` contract (`m3/m3`) by identity and preserves timestamp,
 quality, provider, source, spatial support, and temporal resolution. Valid
@@ -58,7 +66,8 @@ The pump uses a configured flow rate in L/min. Requested seconds are converted
 to requested volume, while actual duration determines delivered volume. The
 guard enforces valid soil-water observations, maximum pump duration, maximum
 daily delivered volume, minimum cooldown, and a per-interval action-duration
-limit. Its daily accounting follows 24-hour logical simulation days.
+limit. Its daily accounting follows 24-hour logical simulation days and splits
+delivered water at a logical day boundary when necessary.
 
 ## Results
 

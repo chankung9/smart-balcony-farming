@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"time"
 )
 
 type ExecutionResult struct {
@@ -11,6 +12,8 @@ type ExecutionResult struct {
 	RequestedDurationSecond int     `json:"requested_duration_seconds"`
 	ActualDurationSecond    int     `json:"actual_duration_seconds"`
 	DeliveredWaterL         float64 `json:"delivered_water_l"`
+	LogicalStartOffset      string  `json:"logical_start_offset"`
+	LogicalEndOffset        string  `json:"logical_end_offset"`
 	Status                  string  `json:"status"`
 	Error                   string  `json:"error,omitempty"`
 }
@@ -37,11 +40,12 @@ func NewVirtualWaterPump(flowRateLMin float64, failureAfterSec map[int]int) (*Vi
 	}, nil
 }
 
-func (p *VirtualWaterPump) Execute(step int, command Command) ExecutionResult {
+func (p *VirtualWaterPump) Execute(step int, logicalStart time.Duration, command Command) ExecutionResult {
 	result := ExecutionResult{
 		RuleID: command.RuleID, Actuator: command.Actuator,
 		RequestedDurationSecond: command.DurationSecond,
 		ActualDurationSecond:    command.DurationSecond,
+		LogicalStartOffset:      logicalStart.String(),
 		Status:                  "completed",
 	}
 	if failedAt, scheduled := p.failureAfterSec[step]; scheduled && !p.failureConsumed[step] {
@@ -59,5 +63,6 @@ func (p *VirtualWaterPump) Execute(step int, command Command) ExecutionResult {
 		result.ActualDurationSecond = 0
 		result.DeliveredWaterL = 0
 	}
+	result.LogicalEndOffset = (logicalStart + time.Duration(result.ActualDurationSecond)*time.Second).String()
 	return result
 }

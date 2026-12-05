@@ -40,6 +40,13 @@ and `Step` API continue to work through a compatibility wrapper.
   - S08 Telemetry Failure and Continued Autonomous Operation
 - Run identical baseline and closed-loop inputs, check 480 intervals, compare
   initial conditions and forcing, and enforce `1e-10 L` water-balance tolerance.
+- Verify sequential actuator start/end offsets, cumulative interval duration,
+  cooldown from actual end time, partial-failure timing, and daily safety
+  accounting across interval/day boundaries. Rejected commands do not consume
+  logical interval time.
+- Verify baseline comparison checks configuration, initial storage, logical
+  timestamps, interval grid, rain, and ET demand (actual plus unmet ET); inject
+  mismatched records and configuration to ensure the match flag becomes false.
 - Run repeated output generation and compare SHA-256 hashes.
 - Run the predecessor container water-balance and virtual-device Go tests and
   static checks, plus available Python provider regressions.

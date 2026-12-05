@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 )
@@ -23,9 +24,21 @@ type ExperimentDefinition struct {
 type Comparison struct {
 	InitialConditionsMatch bool             `json:"initial_conditions_match"`
 	ForcingAndClockMatch   bool             `json:"forcing_and_clock_match"`
+	Checks                 ComparisonChecks `json:"checks"`
 	SharedSimulationSetup  SimulationConfig `json:"shared_simulation_setup"`
 	Baseline               RunSummary       `json:"baseline"`
 	ClosedLoop             RunSummary       `json:"closed_loop"`
+}
+
+type ComparisonChecks struct {
+	RunConfigurationsMatch           bool `json:"run_configurations_match"`
+	InitialWaterConfigurationMatches bool `json:"initial_water_configuration_matches"`
+	InitialStorageMatches            bool `json:"initial_storage_matches"`
+	IntervalCountsMatch              bool `json:"interval_counts_match"`
+	StepSizesMatch                   bool `json:"step_sizes_match"`
+	StartAndLogicalTimestampsMatch   bool `json:"start_and_logical_timestamps_match"`
+	RainForcingMatches               bool `json:"rain_forcing_matches"`
+	ETDemandForcingMatches           bool `json:"et_demand_forcing_matches"`
 }
 
 func execute(args []string) error {
@@ -93,13 +106,7 @@ func loadExperiment(directory string) (ExperimentDefinition, []byte, []PolicyUpd
 }
 
 func writeArtifacts(directory string, baseline, closedLoop SimulationResult, config SimulationConfig) error {
-	comparison := Comparison{
-		InitialConditionsMatch: baselineInitial(baseline, config) && baselineInitial(closedLoop, config),
-		ForcingAndClockMatch:   baseline.Summary.IntervalCount == closedLoop.Summary.IntervalCount,
-		SharedSimulationSetup:  config,
-		Baseline:               baseline.Summary,
-		ClosedLoop:             closedLoop.Summary,
-	}
+	comparison := compareRuns(baseline, closedLoop, config)
 	if err := os.MkdirAll(directory, 0755); err != nil {
 		return fmt.Errorf("create results directory: %w", err)
 	}
@@ -124,11 +131,91 @@ func writeArtifacts(directory string, baseline, closedLoop SimulationResult, con
 	return nil
 }
 
-func baselineInitial(result SimulationResult, config SimulationConfig) bool {
-	if len(result.Records) == 0 {
+func compareRuns(baseline, closedLoop SimulationResult, config SimulationConfig) Comparison {
+	config = config.WithDefaults()
+	comparison := Comparison{
+		SharedSimulationSetup: config,
+		Baseline:              baseline.Summary,
+		ClosedLoop:            closedLoop.Summary,
+	}
+	clock, err := config.Validate()
+	if err != nil {
+		return comparison
+	}
+	comparison.Checks.RunConfigurationsMatch = baseline.Config == config && closedLoop.Config == config
+	comparison.Checks.InitialWaterConfigurationMatches =
+		baseline.Config.Model == config.Model && closedLoop.Config.Model == config.Model
+	expectedInitialStorage := config.Model.InitialVWC * config.Model.VolumeL
+	comparison.Checks.InitialStorageMatches =
+		firstStorageMatches(baseline, expectedInitialStorage) && firstStorageMatches(closedLoop, expectedInitialStorage)
+	comparison.InitialConditionsMatch =
+		comparison.Checks.InitialWaterConfigurationMatches && comparison.Checks.InitialStorageMatches
+	comparison.Checks.IntervalCountsMatch =
+		len(baseline.Records) == clock.Steps && len(closedLoop.Records) == clock.Steps &&
+			baseline.Summary.IntervalCount == clock.Steps && closedLoop.Summary.IntervalCount == clock.Steps
+	comparison.Checks.StepSizesMatch =
+		baseline.Config.StepMinutes == config.StepMinutes && closedLoop.Config.StepMinutes == config.StepMinutes
+	comparison.Checks.StartAndLogicalTimestampsMatch =
+		runTimestampsMatch(baseline, clock) && runTimestampsMatch(closedLoop, clock)
+	comparison.Checks.RainForcingMatches =
+		runRainMatches(baseline, config, clock) && runRainMatches(closedLoop, config, clock)
+	comparison.Checks.ETDemandForcingMatches =
+		runETDemandMatches(baseline, config, clock) && runETDemandMatches(closedLoop, config, clock)
+	checks := comparison.Checks
+	comparison.ForcingAndClockMatch =
+		checks.RunConfigurationsMatch && checks.IntervalCountsMatch && checks.StepSizesMatch &&
+			checks.StartAndLogicalTimestampsMatch && checks.RainForcingMatches && checks.ETDemandForcingMatches
+	return comparison
+}
+
+func firstStorageMatches(result SimulationResult, expected float64) bool {
+	return len(result.Records) > 0 && withinTolerance(result.Records[0].WaterBalance.StartL, expected)
+}
+
+func runTimestampsMatch(result SimulationResult, clock LogicalClock) bool {
+	if len(result.Records) != clock.Steps {
 		return false
 	}
-	return result.Records[0].WaterBalance.StartL == config.Model.InitialVWC*config.Model.VolumeL
+	for step, record := range result.Records {
+		expected, err := clock.Timestamp(step)
+		if err != nil || record.Step != step || record.Timestamp != expected {
+			return false
+		}
+	}
+	return true
+}
+
+func runRainMatches(result SimulationResult, config SimulationConfig, clock LogicalClock) bool {
+	if len(result.Records) != clock.Steps {
+		return false
+	}
+	expected := config.RainMMDay * float64(config.StepMinutes) / 1440 * config.Model.AreaM2
+	for _, record := range result.Records {
+		if !withinTolerance(record.WaterBalance.RainL, expected) {
+			return false
+		}
+	}
+	return true
+}
+
+func runETDemandMatches(result SimulationResult, config SimulationConfig, clock LogicalClock) bool {
+	if len(result.Records) != clock.Steps {
+		return false
+	}
+	expected := config.ETMMDay * float64(config.StepMinutes) / 1440 * config.Model.AreaM2
+	for _, record := range result.Records {
+		actualDemand := record.WaterBalance.ETL + record.WaterBalance.UnmetETL
+		if !withinTolerance(actualDemand, expected) {
+			return false
+		}
+	}
+	return true
+}
+
+func withinTolerance(actual, expected float64) bool {
+	return !math.IsNaN(actual) && !math.IsInf(actual, 0) &&
+		!math.IsNaN(expected) && !math.IsInf(expected, 0) &&
+		math.Abs(actual-expected) <= 1e-10
 }
 
 func main() {

@@ -1,6 +1,16 @@
 {
   "initial_conditions_match": true,
   "forcing_and_clock_match": true,
+  "checks": {
+    "run_configurations_match": true,
+    "initial_water_configuration_matches": true,
+    "initial_storage_matches": true,
+    "interval_counts_match": true,
+    "step_sizes_match": true,
+    "start_and_logical_timestamps_match": true,
+    "rain_forcing_matches": true,
+    "et_demand_forcing_matches": true
+  },
   "shared_simulation_setup": {
     "model": {
       "volume_l": 10,

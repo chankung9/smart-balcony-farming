@@ -35,6 +35,34 @@ plane/fleet direction are recorded in
 and summarized in the updated
 [`SYSTEM_ARCHITECTURE.md`](../../docs/architecture/SYSTEM_ARCHITECTURE.md).
 
+## Code-review revision
+
+This revision addresses review findings against commit
+`8effa554b07f8003fd1410b2df1d667fe2ab80df`.
+
+- Sequential node actions carry cumulative logical offsets. Successful actions
+  consume their actual duration; partial failures consume only the duration
+  before failure. The following action starts at that actual end, and cooldown
+  is checked against it. A safety-rejected action records its start and
+  proposed end but consumes no time or water budget; later actions are checked
+  against the unchanged remaining interval.
+- The guard projects requested volume across logical-day boundaries and records
+  actual volume by the day segment where it was delivered. This preserves
+  conservative pre-execution safety checks and correct post-failure accounting.
+- The comparison now checks each run's full recorded configuration against the
+  shared expected configuration; initial model/storage; expected start-derived
+  timestamp and step sequence for every interval; interval count and step size;
+  rain litres per interval; and ET demand as `ETL + UnmetETL`.
+  `InitialConditionsMatch` covers initial model configuration and starting
+  storage. `ForcingAndClockMatch` covers configuration, time grid, rain, and ET
+  forcing; both must be true to report a comparable setup. The JSON exposes
+  each check separately.
+- Added tests cover collectively overlong/fitting actions, rejection timeline,
+  cooldown, partial failure followed by another action, daily volume across
+  intervals and midnight, and mismatched timestamps/count/step/model/initial
+  storage/rain/ET/configured start. These are in addition to the S01-S08
+  scenario tests.
+
 ## Verification
 
 All Go commands used offline module settings:
@@ -42,20 +70,21 @@ All Go commands used offline module settings:
 
 | Command (from the stated directory) | Result |
 |---|---|
-| `go test -count=1 -v .` (this directory) | Passed; includes explicit S01-S08 acceptance subtests, policy/safety/observation tests, five-day grid, deterministic serialization, and baseline-vs-closed-loop checks. |
+| `go test -count=1 -v .` (this directory) | Passed after revision; includes S01-S08, sequential timing/cooldown/partial-failure cases, safety day-boundary accounting, and baseline mismatch cases. |
 | `go vet .` (this directory) | Passed. |
+| `go run .` (this directory), twice | Passed; all three generated JSON artifacts had identical per-file SHA-256 hashes across both runs. |
+| Artifact balance verification (this directory) | Passed; all 480 interval residuals in each run and both cumulative residual summaries were 0 L, within `1e-10 L`. |
 | `go list -m all` (this directory) | Only this POC and the local container water-balance replacement. |
-| `go run .` (this directory), twice | Passed; regenerated all three result files with identical per-file SHA-256 hashes. |
-| `go test -count=1 .` (container water-balance POC) | Passed. |
-| `go test -count=1 ./model` and `go vet . ./model` (container water-balance POC) | Passed; shared model package compiles and predecessor static analysis is clean. |
+| `go test -count=1 .`, `go test -count=1 ./model`, and `go vet . ./model` (container water-balance POC) | Passed; the model package has no separate test files. |
 | `go test -count=1 .` and `go vet .` (virtual-device POC) | Passed. |
-| `python.exe -B -S -m unittest -v test_adapter` (virtual-sensor adapter POC) | Passed; 10 tests. |
-| `python.exe -B -S -m unittest -v test_provider` (container water-balance POC) | 4 tests passed; the committed-artifact byte comparison failed because the Windows checkout has CRLF files while generated output uses LF. A separate content comparison confirmed all generated artifacts match after CRLF normalization; no predecessor artifact or line-ending change was committed. |
+| `python.exe -B -S -m unittest -v test_adapter` (virtual-sensor adapter POC) | Not run: this Windows environment resolves `python.exe` to the Microsoft Store execution alias, and no Python interpreter was found in the standard installation locations. The subsequent provider command was not reached. |
 
-The Python container-provider result is not reported as a full pass. The
-remaining failure is an existing checkout line-ending mismatch, not a model
-content difference. The new POC sets `results\*.json` to LF through its local
-`.gitattributes` so its own generated hashes remain reproducible on Windows.
+Before this revision, the Python adapter suite had passed 10 tests and the
+provider suite had 4 passing tests plus the known Windows CRLF/LF committed
+artifact byte-comparison failure; normalized generated content matched. Those
+historical results are not a rerun of this revision. The new POC sets
+`results\*.json` to LF through its local `.gitattributes` so its own generated
+hashes remain reproducible on Windows.
 
 ## Baseline and closed-loop evidence
 
@@ -87,9 +116,9 @@ threshold counts valid interval-start samples. The model's existing
 Repeated artifact hashes (SHA-256):
 
 ```text
-results/baseline.json    725937dc24052db6fd259ea3d39a10695208a5270914eee0bab9264e02e9e4af
-results/closed-loop.json 89db016a8e5314890b22a28aa31ed911b1ffac00e05587393ba2180624763d2d
-results/comparison.json  7035100402b9e20629728779be6f76d1bc4f540acebafce212535644d5cfbba9
+results/baseline.json    06d0d7395aaa8904879cb91ecf9bb6f87b6ecc1f3b97884f2af5023498fcd02b
+results/closed-loop.json 6a12125c444e44cc939341f832985477ced9f6c81a240f9d743051180f724ed7
+results/comparison.json  53f61ec3eaed4a49b81aad2c7e3b5212d5f527dbed23427d6d995910b1bdc077
 ```
 
 ## Acceptance scenarios
@@ -111,6 +140,10 @@ results/comparison.json  7035100402b9e20629728779be6f76d1bc4f540acebafce21253564
   runtime network, central server, external service, or real-time delay is used.
 - Safety daily volume resets on 24-hour logical days from simulation start.
   Pump flow rate and policy/safety thresholds are synthetic experiment inputs.
+- Sequential action timing is logical only. No waiting is simulated to satisfy
+  cooldown; commands that violate cooldown are rejected without advancing the
+  interval timeline. A later command can still run if it independently passes
+  safety and fits the unchanged remaining time.
 - Observation support is initially limited to identity-mapped
   `soil_water_content`; other contract metrics are represented as unsupported.
 - Policy syntax is deliberately constrained; there is no arbitrary script or

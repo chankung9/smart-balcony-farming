@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"reflect"
 	"testing"
@@ -332,6 +333,14 @@ func TestDefaultExperimentUsesIdenticalBaselineForcing(t *testing.T) {
 		baseline.Records[0].WaterBalance.StartL != closed.Records[0].WaterBalance.StartL {
 		t.Fatalf("baseline and closed-loop setup differs: baseline=%+v closed=%+v", baseline.Summary, closed.Summary)
 	}
+	comparison := compareRuns(baseline, closed, experiment.Simulation)
+	if !comparison.InitialConditionsMatch || !comparison.ForcingAndClockMatch ||
+		!comparison.Checks.RunConfigurationsMatch || !comparison.Checks.InitialWaterConfigurationMatches ||
+		!comparison.Checks.InitialStorageMatches || !comparison.Checks.IntervalCountsMatch ||
+		!comparison.Checks.StepSizesMatch || !comparison.Checks.StartAndLogicalTimestampsMatch ||
+		!comparison.Checks.RainForcingMatches || !comparison.Checks.ETDemandForcingMatches {
+		t.Fatalf("matching runs failed comparison checks: %+v", comparison)
+	}
 	expectedRainL := experiment.Simulation.RainMMDay * float64(experiment.Simulation.StepMinutes) / 1440 * experiment.Simulation.Model.AreaM2
 	expectedETL := experiment.Simulation.ETMMDay * float64(experiment.Simulation.StepMinutes) / 1440 * experiment.Simulation.Model.AreaM2
 	for step := range baseline.Records {
@@ -349,6 +358,195 @@ func TestDefaultExperimentUsesIdenticalBaselineForcing(t *testing.T) {
 	assertConservation(t, closed)
 }
 
+func TestComparisonRejectsMismatchedInputs(t *testing.T) {
+	experiment, policy, updates, err := loadExperiment(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseline, err := RunSimulation(experiment.Simulation, "baseline", SimulationOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed, err := RunSimulation(experiment.Simulation, "closed_loop", SimulationOptions{
+		PolicyData: policy, PolicyUpdates: updates,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name             string
+		mutate           func(*SimulationResult)
+		wantInitialMatch bool
+		wantForcingMatch bool
+	}{
+		{
+			name: "same count but different timestamp",
+			mutate: func(run *SimulationResult) {
+				run.Records[7].Timestamp = "2026-01-02T00:00:00+07:00"
+			},
+			wantInitialMatch: true,
+		},
+		{
+			name: "different interval count",
+			mutate: func(run *SimulationResult) {
+				run.Records = run.Records[:len(run.Records)-1]
+			},
+			wantInitialMatch: true,
+		},
+		{
+			name: "different time step",
+			mutate: func(run *SimulationResult) {
+				run.Config.StepMinutes = 30
+			},
+			wantInitialMatch: true,
+		},
+		{
+			name: "different model configuration",
+			mutate: func(run *SimulationResult) {
+				run.Config.Model.CapacityVWC = .44
+			},
+			wantInitialMatch: false,
+		},
+		{
+			name: "different initial storage",
+			mutate: func(run *SimulationResult) {
+				run.Records[0].WaterBalance.StartL += .01
+			},
+			wantInitialMatch: false,
+			wantForcingMatch: true,
+		},
+		{
+			name: "different rain forcing",
+			mutate: func(run *SimulationResult) {
+				run.Records[7].WaterBalance.RainL += .01
+			},
+			wantInitialMatch: true,
+		},
+		{
+			name: "different ET demand",
+			mutate: func(run *SimulationResult) {
+				run.Records[7].WaterBalance.UnmetETL += .01
+			},
+			wantInitialMatch: true,
+		},
+		{
+			name: "different configured simulation start",
+			mutate: func(run *SimulationResult) {
+				run.Config.Start = "2026-01-02T00:00:00+07:00"
+			},
+			wantInitialMatch: true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			mutated := closed
+			mutated.Records = append([]IntervalRecord(nil), closed.Records...)
+			test.mutate(&mutated)
+			comparison := compareRuns(baseline, mutated, experiment.Simulation)
+			if comparison.ForcingAndClockMatch != test.wantForcingMatch {
+				t.Fatalf("forcing/clock comparison=%t, want %t; checks=%+v",
+					comparison.ForcingAndClockMatch, test.wantForcingMatch, comparison.Checks)
+			}
+			if comparison.InitialConditionsMatch != test.wantInitialMatch {
+				t.Fatalf("initial-condition comparison=%t, want %t", comparison.InitialConditionsMatch, test.wantInitialMatch)
+			}
+		})
+	}
+}
+
+func TestSequentialActionsUseActualLogicalTimeline(t *testing.T) {
+	observation := dryObservation()
+
+	t.Run("collective duration exceeds interval and rejection consumes no time", func(t *testing.T) {
+		node := newSequentialTestNode(t, []int{30, 30, 10}, 0, nil)
+		result := node.Process(0, 0, 50*time.Second, observation)
+		if len(result.Executions) != 2 || len(result.SafetyRejections) != 1 {
+			t.Fatalf("unexpected sequential result: %+v", result)
+		}
+		if result.Executions[0].LogicalStartOffset != "0s" || result.Executions[0].LogicalEndOffset != "30s" ||
+			result.Executions[1].LogicalStartOffset != "30s" || result.Executions[1].LogicalEndOffset != "40s" {
+			t.Fatalf("accepted commands have incorrect logical times: %+v", result.Executions)
+		}
+		rejection := result.SafetyRejections[0]
+		if rejection.LogicalStartOffset != "30s" || rejection.ProposedLogicalEnd != "1m0s" {
+			t.Fatalf("rejected action timing was not reported: %+v", rejection)
+		}
+	})
+
+	t.Run("collective duration fits interval", func(t *testing.T) {
+		node := newSequentialTestNode(t, []int{20, 30}, 0, nil)
+		result := node.Process(0, 0, 50*time.Second, observation)
+		if len(result.Executions) != 2 || len(result.SafetyRejections) != 0 ||
+			result.Executions[0].LogicalEndOffset != "20s" ||
+			result.Executions[1].LogicalStartOffset != "20s" ||
+			result.Executions[1].LogicalEndOffset != "50s" {
+			t.Fatalf("fitting actions did not execute sequentially: %+v", result)
+		}
+	})
+
+	t.Run("cooldown uses previous action end", func(t *testing.T) {
+		node := newSequentialTestNode(t, []int{10, 10}, 15, nil)
+		result := node.Process(0, 0, 60*time.Second, observation)
+		if len(result.Executions) != 1 || len(result.SafetyRejections) != 1 ||
+			result.SafetyRejections[0].LogicalStartOffset != "10s" {
+			t.Fatalf("cooldown did not use sequential command time: %+v", result)
+		}
+	})
+
+	t.Run("partial failure advances by actual duration", func(t *testing.T) {
+		node := newSequentialTestNode(t, []int{30, 20}, 0, map[int]int{0: 10})
+		result := node.Process(0, 0, 60*time.Second, observation)
+		if len(result.Executions) != 2 || result.Executions[0].Status != "failed" ||
+			result.Executions[0].ActualDurationSecond != 10 ||
+			result.Executions[0].LogicalEndOffset != "10s" ||
+			result.Executions[1].LogicalStartOffset != "10s" ||
+			result.Executions[1].LogicalEndOffset != "30s" {
+			t.Fatalf("partial failure timeline was not accounted for: %+v", result)
+		}
+	})
+}
+
+func TestSafetyAccountingAcrossLogicalIntervalAndDayBoundaries(t *testing.T) {
+	observation := dryObservation()
+	guard, err := NewSafetyGuard(SafetyConfig{
+		MaxPumpDurationSeconds: 60, MaxDailyDeliveredL: .5,
+	}, .6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := Command{Actuator: "water_pump", DurationSecond: 30}
+	if err := guard.Validate(observation, command, 0, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	guard.RecordDelivery(0, 30, .3)
+	if err := guard.Validate(observation, command, 15*time.Minute, time.Minute); err == nil {
+		t.Fatal("daily delivery from a previous interval was not counted")
+	}
+	if err := guard.Validate(observation, command, 24*time.Hour, time.Minute); err != nil {
+		t.Fatalf("daily total did not reset at logical day boundary: %v", err)
+	}
+	guard.RecordDelivery(24*time.Hour, 30, .3)
+	if err := guard.Validate(observation, command, 24*time.Hour+15*time.Minute, time.Minute); err == nil {
+		t.Fatal("daily delivery was not retained across intervals in the new day")
+	}
+
+	crossingGuard, err := NewSafetyGuard(SafetyConfig{
+		MaxPumpDurationSeconds: 60, MaxDailyDeliveredL: .5,
+	}, .6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	crossingStart := 24*time.Hour - 30*time.Second
+	crossingCommand := Command{Actuator: "water_pump", DurationSecond: 60}
+	if err := crossingGuard.Validate(observation, crossingCommand, crossingStart, 90*time.Second); err != nil {
+		t.Fatalf("safe delivery split across logical days was rejected: %v", err)
+	}
+	crossingGuard.RecordDelivery(crossingStart, 60, .6)
+	if err := crossingGuard.Validate(observation, command, 24*time.Hour+time.Minute, time.Minute); err == nil {
+		t.Fatal("post-midnight delivery accounting omitted the prior partial action")
+	}
+}
+
 func policyWithDuration(t *testing.T, seconds int) []byte {
 	t.Helper()
 	var policy Policy
@@ -361,6 +559,61 @@ func policyWithDuration(t *testing.T, seconds int) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+func newSequentialTestNode(t *testing.T, durations []int, cooldownMinutes int, failures map[int]int) *AutonomousNode {
+	t.Helper()
+	parameters := map[string]float64{"dry_threshold": .3}
+	actions := make([]PolicyAction, 0, len(durations))
+	for index, duration := range durations {
+		name := fmt.Sprintf("duration_%d", index)
+		parameters[name] = float64(duration)
+		actions = append(actions, PolicyAction{
+			Actuator: "water_pump", DurationParameter: name,
+		})
+	}
+	policyData, err := json.Marshal(Policy{
+		PolicyID: "sequential-test", Version: "1",
+		Parameters: parameters,
+		Rules: []PolicyRule{{
+			ID: "dry", Condition: PolicyCondition{
+				Metric: "soil_water_content", Operator: "<", Parameter: "dry_threshold",
+			}, Actions: actions,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine, err := NewPolicyEngine(policyData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard, err := NewSafetyGuard(SafetyConfig{
+		MaxPumpDurationSeconds: 60, MaxDailyDeliveredL: 100,
+		MinimumCooldownMinutes: cooldownMinutes,
+	}, .6)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pump, err := NewVirtualWaterPump(.6, failures)
+	if err != nil {
+		t.Fatal(err)
+	}
+	node, err := NewAutonomousNode(engine, guard, pump)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return node
+}
+
+func dryObservation() Observation {
+	return Observation{
+		Metric: "soil_water_content", Value: floatPointer(.2), Unit: "m3/m3",
+		Timestamp: "2026-01-01T00:00:00Z", ProviderID: "test",
+		SourceType: "simulation", QualityStatus: "valid",
+		SpatialContext:     map[string]any{"site_id": "test", "support": "whole_container_soil_volume"},
+		TemporalResolution: "PT15M",
+	}
 }
 
 func testSafetyLimits(t *testing.T) {

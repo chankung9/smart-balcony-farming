@@ -142,14 +142,15 @@ type RunSummary struct {
 
 type SimulationResult struct {
 	Mode    string           `json:"mode"`
+	Config  SimulationConfig `json:"simulation_config"`
 	Summary RunSummary       `json:"summary"`
 	Records []IntervalRecord `json:"records"`
 	Faults  []FaultEvent     `json:"fault_events"`
 }
 
 func RunSimulation(config SimulationConfig, mode string, options SimulationOptions) (SimulationResult, error) {
-	result := SimulationResult{Mode: mode, Records: []IntervalRecord{}, Faults: []FaultEvent{}}
 	config = config.WithDefaults()
+	result := SimulationResult{Mode: mode, Config: config, Records: []IntervalRecord{}, Faults: []FaultEvent{}}
 	clock, err := config.Validate()
 	if err != nil {
 		return result, err
