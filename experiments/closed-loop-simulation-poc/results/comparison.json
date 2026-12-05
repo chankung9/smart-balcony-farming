@@ -1,0 +1,59 @@
+{
+  "initial_conditions_match": true,
+  "forcing_and_clock_match": true,
+  "shared_simulation_setup": {
+    "model": {
+      "volume_l": 10,
+      "area_m2": 0.05,
+      "capacity_vwc": 0.45,
+      "saturation_vwc": 0.65,
+      "initial_vwc": 0.4
+    },
+    "start": "2026-01-01T00:00:00+07:00",
+    "duration_hours": 120,
+    "step_minutes": 15,
+    "et_mm_day": 6,
+    "rain_mm_day": 0,
+    "moisture_threshold": 0.3,
+    "flow_rate_l_per_minute": 0.6,
+    "safety": {
+      "max_pump_duration_seconds": 120,
+      "max_daily_delivered_l": 1.2,
+      "minimum_cooldown_minutes": 60
+    },
+    "provider_id": "closed-loop-water-balance-v1",
+    "site_id": "balcony-experiment-01",
+    "spatial_support": "whole_container_soil_volume"
+  },
+  "baseline": {
+    "interval_count": 480,
+    "watering_event_count": 0,
+    "time_below_moisture_threshold_hours": 39.75,
+    "requested_water_l": 0,
+    "actual_delivered_water_l": 0,
+    "safety_rejection_count": 0,
+    "fault_event_count": 0,
+    "telemetry_failure_count": 0,
+    "active_policy_versions": [],
+    "maximum_absolute_residual_l": 0,
+    "maximum_absolute_cumulative_residual_l": 0,
+    "final_soil_water_content": 0.25000000000000855
+  },
+  "closed_loop": {
+    "interval_count": 480,
+    "watering_event_count": 1,
+    "time_below_moisture_threshold_hours": 0,
+    "requested_water_l": 1.2,
+    "actual_delivered_water_l": 1.2,
+    "safety_rejection_count": 0,
+    "fault_event_count": 0,
+    "telemetry_failure_count": 0,
+    "active_policy_versions": [
+      "1.0.0",
+      "2.0.0"
+    ],
+    "maximum_absolute_residual_l": 0,
+    "maximum_absolute_cumulative_residual_l": 0,
+    "final_soil_water_content": 0.37000000000000854
+  }
+}

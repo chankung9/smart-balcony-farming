@@ -1,0 +1,33 @@
+{
+  "simulation": {
+    "model": {
+      "volume_l": 10,
+      "area_m2": 0.05,
+      "capacity_vwc": 0.45,
+      "saturation_vwc": 0.65,
+      "initial_vwc": 0.4
+    },
+    "start": "2026-01-01T00:00:00+07:00",
+    "duration_hours": 120,
+    "step_minutes": 15,
+    "et_mm_day": 6,
+    "rain_mm_day": 0,
+    "moisture_threshold": 0.3,
+    "flow_rate_l_per_minute": 0.6,
+    "safety": {
+      "max_pump_duration_seconds": 120,
+      "max_daily_delivered_l": 1.2,
+      "minimum_cooldown_minutes": 60
+    },
+    "provider_id": "closed-loop-water-balance-v1",
+    "site_id": "balcony-experiment-01",
+    "spatial_support": "whole_container_soil_volume"
+  },
+  "policy_file": "policy.json",
+  "policy_updates": [
+    {
+      "step": 240,
+      "file": "policy-v2.json"
+    }
+  ]
+}
