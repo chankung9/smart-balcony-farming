@@ -1,0 +1,24 @@
+{
+  "policy_id": "soil-moisture-watering",
+  "version": "1.0.0",
+  "parameters": {
+    "dry_threshold": 0.3,
+    "pump_duration_seconds": 120
+  },
+  "rules": [
+    {
+      "id": "water-when-dry",
+      "condition": {
+        "metric": "soil_water_content",
+        "operator": "<",
+        "parameter": "dry_threshold"
+      },
+      "actions": [
+        {
+          "actuator": "water_pump",
+          "duration_parameter": "pump_duration_seconds"
+        }
+      ]
+    }
+  ]
+}
