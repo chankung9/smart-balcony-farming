@@ -1,0 +1,28 @@
+{
+  "suite": "v2-block-store-prototype",
+  "go_version": "go1.27.1",
+  "os": "windows",
+  "architecture": "amd64",
+  "method": "256 records per block, 1 MiB segment limit, sync on rotation and before close, reopen validates all frames, scan compares regenerated records. Payload includes embedded schema. Logical and allocated bytes exclude directory/filesystem metadata and do not include unimplemented state, acknowledgements or losses. No retention or hardware power-loss guarantee.",
+  "limits": "536870912 stored bytes, 512 segment files, sampled Go heap \u003c= 268435456 bytes, five minutes per candidate; B06 checks 10 GiB free-space reserve; Go-owned temporary directory",
+  "results": [
+    {
+      "candidate": "v2-columnar-delta",
+      "dataset": "B06-365d-1m-regular",
+      "canonical_sha256": "fc720760eeb8b0d0f75ccd817aa6e5385fb32797fd04a767ddc050827b8426eb",
+      "observations": 2628000,
+      "recovered": 2628000,
+      "blocks": 10266,
+      "segment_files": 149,
+      "payload_bytes": 153672395,
+      "frame_bytes": 123192,
+      "codec_id_bytes": 184788,
+      "logical_file_bytes": 153980375,
+      "allocated_file_bytes": 154177536,
+      "sampled_peak_heap_alloc_bytes": 4017168,
+      "append_wall_seconds": 7.1609607,
+      "recovery_open_wall_seconds": 2.5690445,
+      "recovery_scan_wall_seconds": 8.2964121
+    }
+  ]
+}

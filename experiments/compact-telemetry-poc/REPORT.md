@@ -1,5 +1,147 @@
 # Compact telemetry storage and synchronization report
 
+## Suite v2 — partial results, BLOCKED
+
+All 26 historical datasets were physically written and scanned for all six
+candidate codecs using the bounded prototype store. The 156 per-case rows are
+in `results/v2/matrix/`; every row matched the original manifest checksum and
+record count. The grouped JSON control and complete journal metadata and
+retention-pressure comparisons are not included. One short B01 CBOR scan
+reported zero elapsed time at timer resolution; do not derive throughput from
+that sample.
+
+For B06, all six codecs recovered 2,628,000 records and 10,266 blocks in each
+variant. Bytes are actual prototype files; allocated bytes exclude directory
+and filesystem metadata:
+
+| Candidate | Regular logical / allocated bytes | Regular files | Irregular logical / allocated bytes | Irregular files |
+|---|---:|---:|---:|---:|
+| R01 | 1,052,656,120 / 1,054,461,952 | 1,027 | 1,078,646,615 / 1,081,901,056 | 1,137 |
+| R02 | 243,636,722 / 244,289,536 | 237 | 269,627,217 / 270,462,976 | 261 |
+| R03 | 210,776,650 / 210,944,000 | 202 | 239,395,135 / 239,734,784 | 234 |
+| R04 | 218,567,023 / 219,197,440 | 211 | 244,557,518 / 245,182,464 | 235 |
+| R05 | 208,443,642 / 208,592,896 | 202 | 234,434,137 / 234,536,960 | 229 |
+| R06 | 153,980,375 / 154,177,536 | 149 | 154,134,834 / 154,177,536 | 149 |
+
+The R01–R06 prototypes physically wrote and recovered the same 7,200 B01
+regular observations under identical 1 MiB segment limits. Their respective
+logical file bytes were 2,864,412; 648,237; 563,633; 590,385; 571,373; and
+422,117. These are prototype block-store file bytes, not complete journal
+costs. See `results/v2/block-store-b01.json` for payload, frame, codec ID,
+allocated file bytes and timings.
+
+The delta prototype also wrote and reopened both physical B06 variants:
+
+| Variant | Observations recovered | Blocks / files | Logical bytes | Allocated file bytes | Append wall s | Open / scan wall s |
+|---|---:|---:|---:|---:|---:|---:|
+| Regular | 2,628,000 | 10,266 / 149 | 153,980,375 | 154,177,536 | 7.161 | 2.569 / 8.296 |
+| Irregular | 2,628,000 | 10,266 / 149 | 154,134,834 | 154,177,536 | 7.583 | 2.762 / 8.446 |
+
+These are one run each, not performance distributions. Append includes
+generation, encoding and file synchronization; open validates stored frames;
+scan decodes and compares against a regenerated dataset. Heap samples are
+in the raw output, are sampled rather than absolute, and do not limit total
+process memory. Runs used Windows 11 Pro 10.0.22631, NTFS with 4,096-byte
+allocation units, Go 1.27.1, an Intel i5-12400 and 40,701 MiB visible RAM.
+B06 used `GOMAXPROCS=2`, `GOMEMLIMIT=192MiB`, 512 MiB stored-byte cap,
+512-file cap, 256 MiB sampled-heap cap, five minutes per run, and a checked
+10 GiB disk reserve. Allocation excludes directory/MFT overhead.
+
+Neither run implements priority retention, loss accounting, protected state
+or acknowledgement persistence. Recovery is normal close/reopen, not
+hardware power loss. They do not establish S05 PASS. The complete revised
+storage and resource evidence remains incomplete. The 120-record fixture in
+`results/v2/fixture_manifest.json` verifies 36 storage/wire re-encoding
+combinations without HTTP or durable acknowledgements.
+
+`TestBlockStoreCrossCodecHTTPRetryAndRegrouping` scans R06 blocks and sends
+JSONL, Protocol Buffers and CBOR through the existing HTTP receiver. It
+checks partial acknowledgement, repeated requests, re-encoding, conflict
+rejection and unchanged retained records. This is a test adapter, not an
+integrated v2 synchronization implementation: acknowledgements are not
+persisted and no cleanup is performed. The receiver is in-memory only.
+
+The data suggests that schema/columnar layout and block segmentation merit
+further investigation, but does not support a final storage or network format
+decision. T05 identity, T06 storage, T07 synchronization and T09 database
+schema remain subject to owner review after complete reliability evidence.
+
+### Advisory next steps
+
+- **Logical layout:** continue comparing positional/columnar layouts with
+  repeated-record and grouped controls, including varying metadata.
+- **Storage encoding:** compare all lossless candidates after complete
+  retention and metadata accounting; measured sizes alone do not select one.
+- **Journal organization:** continue with bounded blocks and segments, adding
+  crash recovery, priority retention and explicit loss accounting.
+- **Schema lifecycle:** replace the fixed embedded dictionary assumption with
+  versioned historical schema support and safe reclamation.
+- **Network encoding:** retain independent wire codecs; integrate and measure
+  real HTTP payloads, limits and retry traffic before recommending a format.
+- **Identity:** retain the UUID v4 and persistent sequence reference until a
+  separate T05 decision; the prototype currently accepts preassigned IDs.
+- **Acknowledgements:** investigate durable per-record progress and recovery
+  before reclaiming partially acknowledged blocks.
+- **Offline retention and recovery:** add bounded priority eviction, protected
+  state and explicit losses, and test the actual closed-loop automation path.
+
+These are investigation priorities, not final decisions. T06 and T07 need
+complete storage and synchronization evidence; T09 retains PostgreSQL
+Relational + JSONB and is not finalized by node encoding measurements.
+
+### Codec resource measurements
+
+`results/v2/resource-evidence.json` contains 36 samples: one warm-up, then
+three repetitions for each B02 timestamp variant and each codec. For the six
+samples per candidate, encode/decode rates calculated from the measured codec
+timers span the following ranges:
+
+| Candidate | Encode records/s | Decode records/s | Aggregate allocated bytes |
+|---|---:|---:|---:|
+| R01 | 412,474–458,238 | 84,323–95,122 | 366,691,416–368,792,200 |
+| R02 | 1,216,788–1,936,768 | 544,611–706,143 | 109,085,272–111,590,136 |
+| R03 | 1,614,688–3,388,315 | 994,022–1,407,776 | 72,756,176–74,751,280 |
+| R04 | 1,311,874–2,005,348 | 1,100,805–1,421,843 | 81,942,704–83,597,400 |
+| R05 | 1,472,945–1,760,341 | 1,090,680–1,359,962 | 87,767,432–89,319,256 |
+| R06 | 1,216,312–1,401,242 | 972,828–1,370,950 | 82,080,016–83,608,536 |
+
+Across all samples, sampled peak `HeapAlloc` ranged from 3,653,360 to
+6,501,632 bytes; this includes unreachable objects not yet collected and may
+miss a peak. GC-live bytes are also sampled in the raw rows. Wall time was
+0.164–0.746 seconds and the process CPU counter reported 0–0.188 seconds.
+The Windows CPU counter is coarse and returned zero for some short runs;
+those readings are not useful for fine-grained comparisons. CPU and wall
+cover the entire workload, including generation, verification, GC and the
+heap-sampling goroutine. Allocated bytes are cumulative, not peak memory.
+Encode/decode timers cover codec calls only. These are host observations,
+not ESP32, flash-endurance or network measurements.
+
+### Regression and toolchain verification
+
+`go test -count=1 ./...` and `go vet ./...` passed in the compact telemetry,
+closed-loop, container water-balance and virtual-device modules. The virtual
+sensor adapter's 10 tests passed on Python 3.12.8 using
+`python -B -S -c "import sys, unittest; sys.path.insert(0, '.'); unittest.main(module='test_adapter', verbosity=2)"`.
+The initial `python -B -S -m unittest -v test_adapter` failed because the
+isolated embedded Python omits the current directory from `sys.path`; no
+assertions were changed. AquaCrop tests were not run because its files and
+provider contract were not modified.
+
+Protoc 29.3 and protoc-gen-go 1.36.6 regenerated both schemas in a separate
+temporary module. The generated v2 file matched the checked-in SHA-256
+`E5A09E5E52DD2882634A11F08BA6CFD00C0686D621CC125C93E8886B170FE3E0`;
+the generated v1 interoperability test and
+`go test -run '^TestColumnarProtobufGeneratedInteroperability$' -count=1 -v`
+passed. The documented `proto/verify.ps1` could not execute under the host
+PowerShell execution policy, so the equivalent generation and conformance
+commands were run directly with the offline module cache. An initial combined
+generation used a different protobuf source root and did not match; using the
+documented module root produced the matching file. An initial combined test
+module registered the v2 descriptor twice and failed; excluding that duplicate
+generated file from the v1 conformance module resolved the setup.
+
+## Historical suite v1
+
 ## Outcome
 
 **BLOCKED — acceptance evidence is incomplete.** The full synthetic benchmark,

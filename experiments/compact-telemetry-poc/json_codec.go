@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"unicode/utf8"
 )
 
 type JSONCodec struct{}
@@ -26,6 +27,9 @@ func (JSONCodec) EncodeRecord(record Record) ([]byte, error) {
 }
 
 func (JSONCodec) DecodeRecord(data []byte) (Record, error) {
+	if !utf8.Valid(data) {
+		return Record{}, fmt.Errorf("JSON record contains invalid UTF-8")
+	}
 	var record Record
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(data, &top); err != nil {
@@ -77,6 +81,9 @@ func (JSONCodec) EncodeBlock(metadata Metadata, records []Record) ([]byte, error
 }
 
 func (JSONCodec) DecodeBlock(data []byte) (Block, error) {
+	if !utf8.Valid(data) {
+		return Block{}, fmt.Errorf("JSON block contains invalid UTF-8")
+	}
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(data, &top); err != nil {
 		return Block{}, fmt.Errorf("decode grouped JSON block: %w", err)

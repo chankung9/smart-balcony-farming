@@ -12,6 +12,20 @@ import (
 var kernel32 = syscall.NewLazyDLL("kernel32.dll")
 var getProcessTimes = kernel32.NewProc("GetProcessTimes")
 var getFileInformationByHandleEx = kernel32.NewProc("GetFileInformationByHandleEx")
+var getDiskFreeSpaceEx = kernel32.NewProc("GetDiskFreeSpaceExW")
+
+func freeDiskBytes(path string) (uint64, error) {
+	dir, err := syscall.UTF16PtrFromString(path)
+	if err != nil {
+		return 0, err
+	}
+	var available uint64
+	ok, _, callErr := getDiskFreeSpaceEx.Call(uintptr(unsafe.Pointer(dir)), uintptr(unsafe.Pointer(&available)), 0, 0)
+	if ok == 0 {
+		return 0, fmt.Errorf("GetDiskFreeSpaceExW: %w", callErr)
+	}
+	return available, nil
+}
 
 func processCPUNanoseconds() (uint64, error) {
 	var creation, exit, kernel, user syscall.Filetime

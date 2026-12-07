@@ -1,0 +1,8 @@
+{
+  "name": "v2-compatibility-v1",
+  "generator_version": "1.0.0",
+  "seed": 20261207,
+  "observation_count": 120,
+  "canonical_sha256": "5326bfbb5d283f84364f45373d67aefcc5b9b9f73f9f10e0ff0411590b8dc662",
+  "fixture_extensions": "irregular timestamps, exact noncanonical timestamp, dry_yield, sequence gap, provider transition, all quality states and valid zero"
+}

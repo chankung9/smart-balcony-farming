@@ -1,5 +1,33 @@
 # Acceptance evidence
 
+## Revised suite v2 — BLOCKED
+
+The historical statuses below apply only to suite v1. Revised scenario status:
+
+| Scenario | Status | Executed evidence and remaining gap |
+|---|---|---|
+| S01 | PARTIAL | All 26 dataset hashes match their historical manifests for each of six codecs, and the transition fixture reproduces. Additional schema-transition fixtures are missing. |
+| S02 | PARTIAL | All 156 matrix cases and 36 cross-codec fixture combinations round-trip; the complete input and schema matrix is not executed. |
+| S03 | PARTIAL | All 156 prototype segment-file measurements exist; grouped JSON control, protected state, acknowledgement, loss and retention accounting are missing. |
+| S04 | PARTIAL | Repeated codec CPU, allocations, heap and wall evidence and single prototype append/open/scan measurements exist; repeated journal and synchronization evidence is missing. |
+| S05 | PARTIAL | Both B06 variants were physically written and reopened for all six codecs; priority retention, explicit losses and protected next-sequence continuity are missing. |
+| S06 | PARTIAL | In-process close/reopen and incomplete-tail rejection are tested; process restart, protected identity/sequence and interruption boundaries are missing. |
+| S07 | PARTIAL | Frame checksum, torn frame and later-frame primitives are tested; complete journal isolation and loss reporting are missing. |
+| S08 | PARTIAL | Re-encoding/regrouping preserves records across 36 codec pairs; a store-to-HTTP test exercises repeat requests and conflict rejection, but v2 retry integration is missing. |
+| S09 | PARTIAL | The store-to-HTTP test exercises partial acknowledgement and leaves retained records intact; persistent acknowledgements and safe cleanup are not implemented. |
+| S10 | PARTIAL | Selected unknown schema, field, dictionary and version cases are tested; the full matrix for every candidate is missing. |
+| S11 | NOT RUN | The revised block store is not integrated into the closed-loop fault tests. |
+| S12 | PARTIAL | Versioned fixture and individual physical measurements are reproducible; the full required v2 methodology and results are incomplete. |
+
+Evidence: `columnar_codec_test.go`, `fixture_v2_test.go`,
+`segment_frame_test.go`, `block_store_test.go`, `block_store_sync_test.go`,
+`block_store_evidence_test.go`, and `results/v2/`. See
+[FORMAT_V2.md](./FORMAT_V2.md) and [REPORT.md](./REPORT.md) for resource
+boundaries. PASS requires every assertion in the revised issue, not just these
+prototype checks.
+
+## Historical suite v1
+
 ## Status
 
 **BLOCKED — acceptance evidence is incomplete.** S03 has measured encoded

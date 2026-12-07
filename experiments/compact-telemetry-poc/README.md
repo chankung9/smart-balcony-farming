@@ -1,5 +1,85 @@
 # Compact telemetry storage and synchronization POC
 
+## Suite v2: incomplete block-store prototype
+
+The revised experiment is **BLOCKED**, not ready for PM review. R01–R06
+codecs, a bounded append-only block-store prototype, and preliminary physical
+measurements are available, but priority retention, persistent device and
+sequence state, acknowledgement/retry integration, crash-safe cleanup and the
+complete compatibility and reliability matrices are not implemented. The
+prototype must not replace the existing journal in an autonomous node.
+See [FORMAT_V2.md](./FORMAT_V2.md), [REPORT.md](./REPORT.md) and
+[ACCEPTANCE.md](./ACCEPTANCE.md) for exact boundaries and remaining work.
+
+From this directory, the six-codec, one-day physical-store experiment is:
+
+```powershell
+$env:TELEMETRY_V2_STORE_EVIDENCE='results\v2\block-store-b01.json'
+go test -count=1 -run '^TestBlockStorePhysicalEvidence$' -v -timeout 5m .
+Remove-Item Env:\TELEMETRY_V2_STORE_EVIDENCE
+```
+
+For either bounded B06 delta-codec run, inspect free space first; the test also
+checks the 10 GiB reserve and its configured file, heap and time limits:
+
+```powershell
+$env:GOMAXPROCS='2'
+$env:GOMEMLIMIT='192MiB'
+$env:TELEMETRY_V2_STORE_LARGE_VARIANT='regular'
+$env:TELEMETRY_V2_STORE_EVIDENCE='results\v2\block-store-b06-regular.json'
+go test -count=1 -run '^TestBlockStorePhysicalEvidence$' -v -timeout 7m .
+Remove-Item Env:\TELEMETRY_V2_STORE_LARGE_VARIANT
+Remove-Item Env:\TELEMETRY_V2_STORE_EVIDENCE
+```
+
+Use `irregular` for the other variant and a distinct output file. B06 runs
+require Windows free-space instrumentation; sampled Go heap is not a hard
+process-memory limit. Tests use isolated Go-owned temporary directories.
+
+For codec-only resource measurements:
+
+```powershell
+$env:GOMAXPROCS='2'
+$env:GOMEMLIMIT='192MiB'
+$env:TELEMETRY_V2_RESOURCE_EVIDENCE='results\v2\resource-evidence.json'
+go test -count=1 -run '^TestV2RepresentativeResourceEvidence$' -v -timeout 10m .
+Remove-Item Env:\TELEMETRY_V2_RESOURCE_EVIDENCE
+```
+
+The measured workload includes generation, verification, GC and sampling;
+codec encode/decode timers are separately reported.
+
+To reproduce the physical prototype matrix sequentially, reserve at least
+10 GiB plus the 2 GiB per-candidate stored-byte ceiling. Each run also
+checks the reserve periodically; it caps segments at 2,048 and sampled Go heap
+at 256 MiB, with a five-minute per-candidate elapsed check:
+
+```powershell
+$env:GOMAXPROCS='2'
+$env:GOMEMLIMIT='192MiB'
+foreach ($manifest in (Get-ChildItem .\results\manifests -Filter '*.json' | Sort-Object Name)) {
+    if ((Get-PSDrive C).Free -lt (10GB + 2GB)) { throw 'Insufficient free disk space' }
+    $env:TELEMETRY_V2_STORE_DATASET=$manifest.BaseName
+    $env:TELEMETRY_V2_STORE_EVIDENCE="results\v2\matrix\$($manifest.BaseName).json"
+    go test -count=1 -run '^TestBlockStorePhysicalEvidence$' -timeout 35m .
+    if ($LASTEXITCODE -ne 0) { throw "Matrix stopped on $($manifest.BaseName)" }
+}
+Remove-Item Env:\TELEMETRY_V2_STORE_DATASET
+Remove-Item Env:\TELEMETRY_V2_STORE_EVIDENCE
+```
+
+The v2 protobuf code was generated using protoc 29.3 and protoc-gen-go 1.36.6:
+
+```powershell
+protoc --proto_path=. --go_out=. --go_opt=module=compact-telemetry-poc proto\columnar.proto
+go test -count=1 -run '^TestColumnarProtobufGeneratedInteroperability$' -v .
+```
+
+The plugin must be on PATH for generation. The original protobuf generation
+verification below remains applicable to the v1 schema.
+
+## Historical suite v1
+
 This isolated Go experiment compares lossless telemetry encodings for an
 autonomous node that may be offline. It is not a production storage engine,
 backend, firmware implementation, or format-selection decision. Local control

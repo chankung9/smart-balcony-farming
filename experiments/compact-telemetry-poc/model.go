@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -86,9 +87,18 @@ var metricUnits = map[string]string{
 	"evapotranspiration":             "mm",
 	"transpiration_deficit_fraction": "1",
 	"biomass":                        "t/ha",
+	"dry_yield":                      "t/ha",
 }
 
 func (o Observation) Validate() error {
+	for _, field := range []string{
+		o.Metric, o.Unit, o.Timestamp, o.ProviderID, o.SourceType, o.QualityStatus,
+		o.SpatialContext.SiteID, o.SpatialContext.Support, o.TemporalResolution,
+	} {
+		if !utf8.ValidString(field) {
+			return fmt.Errorf("observation contains invalid UTF-8")
+		}
+	}
 	unit, ok := metricUnits[o.Metric]
 	if !ok {
 		return fmt.Errorf("unsupported metric %q", o.Metric)
@@ -142,6 +152,14 @@ func (r Record) Validate() error {
 }
 
 func (m Metadata) Validate() error {
+	for _, field := range []string{
+		m.DeviceID, m.ProviderID, m.SourceType, m.SpatialContext.SiteID,
+		m.SpatialContext.Support, m.TemporalResolution,
+	} {
+		if !utf8.ValidString(field) {
+			return fmt.Errorf("metadata contains invalid UTF-8")
+		}
+	}
 	if strings.TrimSpace(m.DeviceID) == "" {
 		return fmt.Errorf("device_id is required")
 	}

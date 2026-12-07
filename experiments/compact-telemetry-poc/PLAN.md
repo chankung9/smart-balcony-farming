@@ -1,5 +1,29 @@
 # Compact telemetry POC plan and execution record
 
+## Suite v2 progress and remaining work
+
+The six revised candidate codecs share a versioned metric dictionary; their
+focused round trips, schema rejections and a 36-combination re-encoding fixture
+are tested. The separate `BlockStore` prototype implements bounded
+multi-block segments, codec identification, CRC framing, explicit sync and
+close/reopen scanning. It rejects excess storage instead of silently evicting.
+
+WP01–WP06 have an initial experimental implementation, not complete schema
+evolution coverage. WP07 is partial: persistent identity and sequence,
+priority retention, loss ledger, repair and safe reclamation are missing.
+WP08 remains unintegrated with the block store, and WP09–WP11 remain incomplete.
+The physical test runner writes each case to a temporary directory, validates
+the historical dataset checksum, and measures actual prototype segment files.
+It does not measure a complete journal including acknowledgement, protected
+state, loss reporting or retention pressure. A complete suite v2 acceptance
+run must add those components and rerun the matrix under equal retention.
+
+See [FORMAT_V2.md](./FORMAT_V2.md) for the formats and sync boundaries and
+[ACCEPTANCE.md](./ACCEPTANCE.md) for revised scenario status. Suite v1
+implementation and artifacts below are historical controls.
+
+## Historical suite v1
+
 ## Contract and method
 
 The benchmark treats an identity-bearing `Record` as the logical unit:
