@@ -1,0 +1,180 @@
+# Compact telemetry storage and synchronization report
+
+## Outcome
+
+**BLOCKED — implementation is complete, but acceptance evidence is not.** The
+POC and its Go regressions pass, and the full synthetic benchmark ran. S04 lacks
+peak-heap/CPU measurements; S05 does not physically journal the largest
+long-offline streams; the existing Python regression suite could not run
+because Python is unavailable. These are explicit evidence gaps, not
+production-readiness claims. Scenario details are in [ACCEPTANCE.md](./ACCEPTANCE.md).
+
+This experiment does not select a final format, modify T05/T06/T07/T09, change
+the PostgreSQL-only Relational + JSONB direction, or implement a backend.
+Logical observation, local journal, network payload, and backend persistence
+remain separate boundaries.
+
+## Method and environment
+
+The benchmark streamed 13 requested duration/interval cases, each regular and
+irregular, through C01–C04 (seven record/block forms). The fixed seed is
+`20261207`, generator version `1.0.0`, and primary blocks contain 256 records.
+Every candidate receives the same identity-bearing records and metadata; each
+case writes a canonical SHA-256 manifest. The primary comparison is lossless
+and uncompressed. The run produced 26 manifests, 182 full-matrix measurements,
+24 block-size sweep rows, 42 repeated performance samples, and 7 HTTP format
+measurements, covering 6,151,680 observations across the matrix.
+
+Host: Windows 11 Pro 10.0.22631, x86-64, Intel Core i5-12400 (12 logical CPUs),
+40,701 MiB visible RAM, Go 1.27.1. Direct dependencies and licenses are listed
+in [DEPENDENCIES.md](./DEPENDENCIES.md). The benchmark warms all seven forms
+with a one-hour dataset; performance samples are three iterations on both
+regular and irregular B02 (30-day, five-minute) datasets. The 42 raw samples
+are the source for the medians below. Allocation counts are aggregate Go
+allocations; the benchmark does not measure peak heap or CPU time. These host
+timings are not ESP32 estimates.
+
+## Storage results
+
+Payload bytes from the regular 365-day, one-minute B06 case (2,628,000
+observations; 256-record blocks):
+
+| Candidate form | Payload bytes | Bytes/observation |
+|---|---:|---:|
+| C01 JSON Lines, individual | 1,049,052,754 | 399.18 |
+| C01 grouped JSON | 510,815,884 | 194.37 |
+| C02 CBOR, individual | 913,538,530 | 347.62 |
+| C02 CBOR, shared-metadata block | 430,130,349 | 163.67 |
+| C03 Protocol Buffers, individual | 492,449,659 | 187.39 |
+| C03 Protocol Buffers, shared-metadata block | 238,940,101 | 90.92 |
+| C04 custom packed block | 130,031,076 | 49.48 |
+
+C04 is 87.60% smaller than individual JSON Lines, 74.54% smaller than grouped
+JSON, and 45.58% smaller than the protobuf block form for this dataset. In the
+regular 365-day, 15-minute B05 case (175,200 observations), C04 is 8,669,583
+bytes versus 69,899,738 bytes for JSON Lines.
+
+The separately reported persistent local journal baseline is JSON-encoded
+record content plus its length/CRC framing and protected state, identical for
+all network candidates. It is an estimate, not filesystem allocation or a
+custom-format journal measurement: 1,130,520,830 bytes for B06 and 75,331,013
+bytes for B05. This baseline is deliberately not added to network-payload
+savings or treated as a candidate wire format.
+
+## Network and processing
+
+The HTTP experiment batches 480 B01 observations into two initial requests and
+deliberately loses one acknowledgement, then retries it once. It reports body
+bytes only, excluding headers, TLS and lower layers. Including the retry
+payload and retry acknowledgement, JSON Lines transfers 396,962 application
+bytes and C04 transfers 53,354 bytes (86.56% fewer). The output separately
+records request count, first-transfer acknowledgement bodies, retransmission
+bytes and accepted logical records. All seven formats accepted the same 480
+logical records. The test receiver's deduplication is process-memory only.
+
+Median encode/decode throughput across six B02 samples per form (three
+iterations for each timestamp variant):
+
+| Form | Encode records/s | Decode records/s |
+|---|---:|---:|
+| C01 JSON Lines, individual | 717,809 | 112,668 |
+| C01 grouped JSON | 1,032,048 | 249,647 |
+| C02 CBOR, individual | 1,192,345 | 522,215 |
+| C02 CBOR, block | 1,649,786 | 1,048,930 |
+| C03 Protocol Buffers, individual | 1,179,846 | 1,060,982 |
+| C03 Protocol Buffers, block | 1,578,518 | 1,464,835 |
+| C04 custom packed block | 1,617,055 | 931,833 |
+
+Repeated raw samples are retained in `results/performance_repeats.jsonl`.
+Rates are Go-host measurements from a single host/run, not confidence
+intervals. Aggregate allocated bytes are also reported there. Peak memory and
+CPU time were not measured.
+
+## Fidelity, reliability, and implementation evidence
+
+All 182 full-matrix rows, all 24 block-sweep rows, and all 42 performance
+samples report lossless round-trip equivalence. The generator covers five
+existing metrics, regular/irregular timestamps, valid/missing/invalid/
+unsupported quality, valid zero versus null, identity, provenance and
+deterministic checksums. Codec tests cover schema versions, unknown fields and
+metrics, malformed/corrupt input, and unsupported dictionaries.
+
+The per-record segmented journal persists device identity and sequence state,
+uses CRC framing, isolates corrupt segments, enforces capacity/priority
+retention, reports losses, and removes only acknowledged records. HTTP tests
+exercise retries with stable record IDs, duplicates, partial acknowledgements,
+out-of-order records, unsupported versions, malformed/oversized payloads, and
+bounded headers. The adjacent closed-loop test injects capacity/write errors,
+corruption, outage and timeout/retry failures while asserting local policy,
+safety and actuator execution continue.
+
+Go checks passed in the telemetry, closed-loop, container-water-balance, and
+virtual-device modules. The documented Python test command did not run because
+no interpreter is installed. `protoc` 29.3 is also unavailable, so generated
+message types were not produced; the benchmark uses pinned
+`google.golang.org/protobuf/encoding/protowire` directly.
+
+## Portability, complexity, and limitations
+
+- JSON is easiest to inspect and evolve; it has the largest uncompressed
+  payloads in this dataset.
+- CBOR and Protocol Buffers use established libraries and reduce payload
+  size; block forms amortize repeated metadata. Their schema/version and
+  decoder behavior still require explicit governance.
+- C04 has the smallest measured payload, but introduces a custom parser,
+  field dictionary, versioning and corruption-compatibility burden. Its size
+  result applies only to the documented fixed experimental schema.
+- The formats are Go-host implementations. No firmware, ESP32 memory/CPU,
+  flash endurance, power-loss, physical radio, or hardware durability
+  validation was performed.
+- Each journal segment contains one entry. Recovery and retention tests use
+  small fixtures; the long-duration benchmark streams records and computes
+  journal-content estimates but does not write millions of entries.
+- HTTP acknowledgements are process-memory acceptance, not durable remote
+  persistence. The receiver is intentionally test-only, with bounded payload,
+  header, batch and acceptance limits and no production authentication/TLS.
+- The measured network byte boundary excludes protocol headers, TLS and lower
+  layers; compression was not tested.
+
+## Decision implications (advisory only)
+
+- **T05 — Message identity:** durable node identity, per-device sequence and
+  stable per-record UUIDs survive retry/regrouping in the POC. Decide final
+  identity/idempotency and backend durability separately; the test receiver's
+  in-memory set is not proof of durable idempotency.
+- **T06 — Offline storage:** the segmented journal demonstrates bounded
+  retention, restart recovery and explicit losses on host fixtures. Resolve
+  storage sizing, physical format, hardware fault behavior and long-run
+  accumulation before adopting it.
+- **T07 — Synchronization:** the experiment demonstrates bounded HTTP batches,
+  stable-identity retries and record-level partial acknowledgements. Production
+  protocol, backoff policy, durable acknowledgement and hybrid scheduling
+  remain owner decisions.
+- **T09 — Database schema:** no backend or database changes were made. Preserve
+  PostgreSQL-only Relational + JSONB; do not infer a row-model change from
+  serialization byte counts.
+
+The results justify further review of standard block formats and the custom
+format as a size-bound, not a final winner. A selection would trade inspectable
+schemas and ecosystem maturity against payload size and parser complexity and
+requires explicit Project Owner approval. T05, T06, T07 and T09 remain
+unchanged.
+
+## Reproduction and artifacts
+
+From this directory:
+
+```powershell
+go test -count=1 ./...
+go vet ./...
+go run ./cmd/telemetry bench -out results -block-size 256
+```
+
+See `results/benchmark_summary.csv` for comparison rows,
+`results/benchmark_raw.jsonl` for raw measurements,
+`results/manifests/` and `results/environment.json` for checksums/runtime,
+`results/block_size_sweep.jsonl` for block sizes,
+`results/performance_repeats.jsonl` for repeats, and
+`results/network_results.jsonl` for synchronization bytes. The custom layout
+is specified in [FORMAT_CUSTOM.md](./FORMAT_CUSTOM.md); protobuf schema and
+code-generation instructions are in `proto/telemetry.proto` and `README.md`.

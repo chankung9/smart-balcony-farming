@@ -1,0 +1,48 @@
+{
+  "generator_version": "1.0.0",
+  "configuration": {
+    "name": "B01-1d-60m-irregular",
+    "seed": 20261207,
+    "start": "2026-01-01T00:00:00Z",
+    "duration": 86400000000000,
+    "interval": 3600000000000,
+    "irregular": true,
+    "provider_id": "synthetic-telemetry-generator-v1",
+    "device_id": "2f1e2d38-7815-4c89-8b02-3a4da3c39992",
+    "site_id": "synthetic-balcony",
+    "support": "single-plant-container"
+  },
+  "observation_count": 120,
+  "canonical_sha256": "09550857f674f30c77ae4699113afed2609cf184d65cc9aded1971bae4937337",
+  "timestamp_start": "2026-01-01T00:00:00Z",
+  "timestamp_end": "2026-01-01T23:03:43.188323038Z",
+  "metric_definitions": [
+    {
+      "metric": "soil_water_content",
+      "unit": "m3/m3"
+    },
+    {
+      "metric": "irrigation_depth",
+      "unit": "mm"
+    },
+    {
+      "metric": "evapotranspiration",
+      "unit": "mm"
+    },
+    {
+      "metric": "transpiration_deficit_fraction",
+      "unit": "1"
+    },
+    {
+      "metric": "biomass",
+      "unit": "t/ha"
+    }
+  ],
+  "quality_state_distribution": {
+    "invalid": 3,
+    "missing": 4,
+    "unsupported": 3,
+    "valid": 110
+  },
+  "synthetic": true
+}
