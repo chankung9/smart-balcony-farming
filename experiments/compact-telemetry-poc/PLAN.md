@@ -4,19 +4,20 @@
 
 The six revised candidate codecs share a versioned metric dictionary; their
 focused round trips, schema rejections and a 36-combination re-encoding fixture
-are tested. The separate `BlockStore` prototype implements bounded
-multi-block segments, codec identification, CRC framing, explicit sync and
-close/reopen scanning. It rejects excess storage instead of silently evicting.
+are tested. The block store now supports a Stage 1 journal foundation with
+persistent device/sequence state, protected references, isolated priority
+lanes, a bounded loss ledger, retention intents and recovery reconciliation.
+The implementation remains experimental and Stage 1 evidence is incomplete.
 
-WP01–WP06 have an initial experimental implementation, not complete schema
-evolution coverage. WP07 is partial: persistent identity and sequence,
-priority retention, loss ledger, repair and safe reclamation are missing.
-WP08 remains unintegrated with the block store, and WP09–WP11 remain incomplete.
-The physical test runner writes each case to a temporary directory, validates
-the historical dataset checksum, and measures actual prototype segment files.
-It does not measure a complete journal including acknowledgement, protected
-state, loss reporting or retention pressure. A complete suite v2 acceptance
-run must add those components and rerun the matrix under equal retention.
+Stage 1 focused tests cover restart identity and retained IDs across R01–R06,
+an abruptly terminated buffered allocation, and recovery after an interrupted
+retention operation. Remaining Stage 1 work includes the full corruption and
+fault matrix, capacity-pressure physical evidence, bounded-memory measurements
+across journal sizes, and regression suites outside this module. Targeted
+R06 physical runs now cover B01, B02 and 90 days. WP08 remains
+unintegrated with the block store, and WP09–WP11 remain incomplete. The
+historical physical runner measures prototype segment files, not a complete
+journal including synchronization acknowledgements or schema lifecycle costs.
 
 See [FORMAT_V2.md](./FORMAT_V2.md) for the formats and sync boundaries and
 [ACCEPTANCE.md](./ACCEPTANCE.md) for revised scenario status. Suite v1

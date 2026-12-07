@@ -2,6 +2,88 @@
 
 ## Suite v2 — partial results, BLOCKED
 
+### Stage 1 journal foundation — PARTIAL
+
+The Stage 1 implementation adds persistent UUID-v4 device identity and
+per-device sequence allocation, two-slot protected state, isolated P1–P4
+segment lanes, deterministic lower-priority retention, a bounded persistent
+loss ledger, and replayable retention intents. The incoming block is
+synchronized before a segment-removal intent is persisted; recovery completes
+an interrupted removal only when the incoming identities are present. The
+ledger preserves known lost identities and exact eviction counts.
+
+Focused Go tests currently verify protected references and record identity
+across restart for R01–R06, monotonic sequence allocation after restart,
+recovery after an injected interruption between retention intent and removal,
+recovery of a buffered identity after an actual child-process exit, and
+recovery of valid blocks around a corrupted middle payload, incomplete final
+frame recovery, and safe truncation after an unlocatable frame header. Repeated
+recovery does not duplicate retention accounting. They do not form the complete
+J01–J16 matrix.
+
+The targeted physical run uses R06 delta packed binary, 256-record blocks,
+1 MiB segment limits and a 256 MiB settled journal cap. It persisted and
+recovered every observation without eviction:
+
+| Dataset | Retained | Payload bytes | Frame + codec bytes | Protected bytes | Loss bytes | Total logical bytes | Allocated file bytes | Segments / files | Append s | Open s | Scan s | Sampled peak heap |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| B01, 1 day / 1 min | 7,200 | 421,247 | 870 | 131,072 | 0 | 553,189 | 557,056 | 1 / 3 | 3.31 | 0.035 | 0.023 | 3.51 MiB |
+| B02, 30 days / 5 min | 43,200 | 2,534,670 | 5,070 | 131,072 | 0 | 2,670,812 | 2,678,784 | 3 / 5 | 20.34 | 0.139 | 0.146 | 3.62 MiB |
+| 90 days / 5 min | 129,600 | 7,604,076 | 15,210 | 131,072 | 0 | 7,750,358 | 7,766,016 | 8 / 10 | 60.13 | 0.456 | 0.489 | 3.60 MiB |
+
+Allocated bytes are Windows file-allocation measurements and exclude directory
+and filesystem metadata. Heap figures are sampled Go heap, not process RSS or
+a hard process-memory bound. The output preserves canonical observation and
+logical-identity SHA-256 values in
+`results/v2/stage1/local-journal-physical.json`. This no-eviction workload does
+not measure capacity-pressure behavior. The remaining full fault matrix, capacity-pressure evidence and resource
+growth across additional journal sizes have not been executed. The requested
+cross-component Go regressions passed, but do not integrate this experimental
+journal with those systems. Accordingly, S03, S05, S06 and S07 remain PARTIAL
+and the overall revised POC remains BLOCKED.
+
+#### Stage 1 reproduction and regression checks
+
+The physical evidence command was run from `experiments/compact-telemetry-poc`
+with Go 1.27.1 on Windows/amd64, `GOMAXPROCS=2`,
+`GOMEMLIMIT=192MiB`, and 36,328,165,376 bytes free during preflight:
+
+```powershell
+$env:GOMAXPROCS='2'
+$env:GOMEMLIMIT='192MiB'
+$env:TELEMETRY_V2_STAGE1_EVIDENCE='results\v2\stage1\local-journal-physical.json'
+go test -count=1 -run '^TestLocalJournalPhysicalStage1Evidence$' -v -timeout 40m .
+```
+
+Result: **PASS**, all three workloads recovered exact observations and record
+identities; elapsed time was 85.11 seconds. The command reserves 10 GiB of
+free disk, applies a 512 MiB workload allowance, limits each dataset to
+10 minutes, and caps sampled heap at a 256 MiB soft target.
+
+The following exact commands passed from each corresponding Go module
+directory, using Go 1.27.1:
+
+```powershell
+go test -count=1 ./...
+go vet ./...
+```
+
+Modules: `experiments/compact-telemetry-poc`,
+`experiments/closed-loop-simulation-poc`,
+`experiments/container-water-balance-poc`, and
+`experiments/virtual-device-poc`. Python/protobuf adapter regressions were not
+run because Stage 1 did not change those adapters or protobuf definitions. The
+156-case physical matrix remains deferred to Stage 4 and was not rerun.
+
+The settled journal budget is `MaxTotalBytes`; the explicitly bounded
+retention transaction ceiling is
+`MaxTotalBytes + MaxSegmentBytes + MaxLossLedgerBytes`. This allows the
+incoming synchronized block and a bounded ledger intent to coexist temporarily
+with the segment awaiting reclamation. It is not a hard process-memory limit,
+filesystem allocation measurement, or hardware power-loss guarantee. On
+Windows, directory-entry synchronization is not provided by the experimental
+helper.
+
 All 26 historical datasets were physically written and scanned for all six
 candidate codecs using the bounded prototype store. The 156 per-case rows are
 in `results/v2/matrix/`; every row matched the original manifest checksum and

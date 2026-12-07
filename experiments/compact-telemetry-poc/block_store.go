@@ -21,31 +21,53 @@ type BlockStoreLimits struct {
 }
 
 type BlockStoreStats struct {
-	Segments     int
-	Blocks       uint64
-	Observations uint64
-	PayloadBytes int64
-	FrameBytes   int64
-	CodecIDBytes int64
-	StoredBytes  int64
+	Segments      int
+	Blocks        uint64
+	Observations  uint64
+	PayloadBytes  int64
+	FrameBytes    int64
+	CodecIDBytes  int64
+	UnparsedBytes int64
+	StoredBytes   int64
 }
+
+type SegmentFault struct {
+	Segment       string
+	Offset        int64
+	Reason        string
+	FrameBytes    int64
+	BoundaryKnown bool
+	Truncated     bool
+}
+
+type SegmentFaultHandler func(SegmentFault) error
 
 // BlockStore is an append-only prototype; it does not implement retention or acknowledgements.
 type BlockStore struct {
-	mu       sync.Mutex
-	dir      string
-	codec    Codec
-	limits   BlockStoreLimits
-	paths    []string
-	used     int64
-	file     *os.File
-	fileSize int64
-	stats    BlockStoreStats
-	failed   bool
-	closed   bool
+	mu             sync.Mutex
+	dir            string
+	codec          Codec
+	limits         BlockStoreLimits
+	paths          []string
+	used           int64
+	file           *os.File
+	fileSize       int64
+	nextSegment    int
+	dirSyncPending bool
+	stats          BlockStoreStats
+	failed         bool
+	closed         bool
 }
 
 func OpenBlockStore(dir string, codec Codec, limits BlockStoreLimits) (*BlockStore, error) {
+	return openBlockStore(dir, codec, limits, false, nil)
+}
+
+func OpenBlockStoreRecover(dir string, codec Codec, limits BlockStoreLimits, handler SegmentFaultHandler) (*BlockStore, error) {
+	return openBlockStore(dir, codec, limits, true, handler)
+}
+
+func openBlockStore(dir string, codec Codec, limits BlockStoreLimits, recover bool, handler SegmentFaultHandler) (*BlockStore, error) {
 	if codec == nil || codec.Name() == "" || len(codec.Name()) > 255 {
 		return nil, fmt.Errorf("a named codec is required")
 	}
@@ -59,7 +81,7 @@ func OpenBlockStore(dir string, codec Codec, limits BlockStoreLimits) (*BlockSto
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create block store: %w", err)
 	}
-	store := &BlockStore{dir: dir, codec: codec, limits: limits}
+	store := &BlockStore{dir: dir, codec: codec, limits: limits, nextSegment: 1}
 	directory, err := os.Open(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open block store directory: %w", err)
@@ -74,7 +96,15 @@ func OpenBlockStore(dir string, codec Codec, limits BlockStoreLimits) (*BlockSto
 				directory.Close()
 				return nil, fmt.Errorf("invalid or excessive block store segments")
 			}
+			segmentIndex, err := parseBlockSegmentIndex(entry.Name())
+			if err != nil {
+				directory.Close()
+				return nil, err
+			}
 			store.paths = append(store.paths, filepath.Join(dir, entry.Name()))
+			if segmentIndex >= store.nextSegment {
+				store.nextSegment = segmentIndex + 1
+			}
 		}
 		if readErr == io.EOF {
 			break
@@ -89,9 +119,6 @@ func OpenBlockStore(dir string, codec Codec, limits BlockStoreLimits) (*BlockSto
 	}
 	sort.Strings(store.paths)
 	for i, path := range store.paths {
-		if filepath.Base(path) != blockSegmentName(i+1) {
-			return nil, fmt.Errorf("block store segment sequence is not contiguous")
-		}
 		info, err := os.Stat(path)
 		if err != nil {
 			return nil, fmt.Errorf("stat block segment: %w", err)
@@ -100,15 +127,21 @@ func OpenBlockStore(dir string, codec Codec, limits BlockStoreLimits) (*BlockSto
 			info.Size() > limits.MaxStorageBytes-store.used {
 			return nil, fmt.Errorf("block store segment exceeds configured limits")
 		}
-		store.used += info.Size()
-		if err := store.scanSegment(path, nil, true); err != nil {
+		if err := store.scanSegmentMode(path, nil, true, recover, handler); err != nil {
 			return nil, fmt.Errorf("recover block segment %q: %w", filepath.Base(path), err)
 		}
+		info, err = os.Stat(path)
+		if err != nil {
+			return nil, fmt.Errorf("stat recovered block segment: %w", err)
+		}
+		store.used += info.Size()
 		if i == len(store.paths)-1 {
 			store.fileSize = info.Size()
 		}
 	}
-	if store.stats.PayloadBytes+store.stats.FrameBytes+store.stats.CodecIDBytes != store.used {
+	store.stats.Segments = len(store.paths)
+	store.stats.StoredBytes = store.used
+	if store.stats.PayloadBytes+store.stats.FrameBytes+store.stats.CodecIDBytes+store.stats.UnparsedBytes != store.used {
 		return nil, fmt.Errorf("block store byte accounting mismatch")
 	}
 	return store, nil
@@ -116,6 +149,15 @@ func OpenBlockStore(dir string, codec Codec, limits BlockStoreLimits) (*BlockSto
 
 func blockSegmentName(index int) string {
 	return fmt.Sprintf("block-segment-%08d.ctj", index)
+}
+
+func parseBlockSegmentIndex(name string) (int, error) {
+	var index int
+	if _, err := fmt.Sscanf(name, "block-segment-%08d.ctj", &index); err != nil ||
+		index < 1 || name != blockSegmentName(index) {
+		return 0, fmt.Errorf("invalid block store segment name %q", name)
+	}
+	return index, nil
 }
 
 // AppendBlock writes a frame but does not claim durability until Sync succeeds.
@@ -154,14 +196,21 @@ func (s *BlockStore) AppendBlock(metadata Metadata, records []Record) error {
 				return err
 			}
 		}
-		path := filepath.Join(s.dir, blockSegmentName(len(s.paths)+1))
+		if s.nextSegment < 1 {
+			s.failed = true
+			return fmt.Errorf("block store segment identifier exhausted")
+		}
+		path := filepath.Join(s.dir, blockSegmentName(s.nextSegment))
 		s.file, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			s.failed = true
 			return fmt.Errorf("create block segment: %w", err)
 		}
 		s.paths = append(s.paths, path)
+		sort.Strings(s.paths)
+		s.nextSegment++
 		s.fileSize = 0
+		s.dirSyncPending = true
 	} else if s.file == nil {
 		s.file, err = os.OpenFile(s.paths[len(s.paths)-1], os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {
@@ -204,6 +253,13 @@ func (s *BlockStore) Sync() error {
 			return fmt.Errorf("sync block segment: %w", err)
 		}
 	}
+	if s.dirSyncPending {
+		if err := syncDirectory(s.dir); err != nil {
+			s.failed = true
+			return fmt.Errorf("synchronize block segment directory entry: %w", err)
+		}
+		s.dirSyncPending = false
+	}
 	return nil
 }
 
@@ -225,8 +281,138 @@ func (s *BlockStore) Scan(visit func(Block) error) error {
 	return nil
 }
 
+func (s *BlockStore) ScanRecover(visit func(Block) error, handler SegmentFaultHandler) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.failed {
+		return fmt.Errorf("block store is closed or requires recovery")
+	}
+	if visit == nil {
+		return fmt.Errorf("block store visitor is required")
+	}
+	for _, path := range s.paths {
+		if err := s.scanSegmentMode(path, visit, false, true, handler); err != nil {
+			return fmt.Errorf("scan block segment %q: %w", filepath.Base(path), err)
+		}
+	}
+	return nil
+}
+
+func (s *BlockStore) SegmentPaths() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.paths...)
+}
+
+func (s *BlockStore) SegmentRecords(path string) ([]Record, int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.failed {
+		return nil, 0, fmt.Errorf("block store is closed or requires recovery")
+	}
+	if !s.containsPath(path) {
+		return nil, 0, fmt.Errorf("segment does not belong to block store")
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	var records []Record
+	err = s.scanSegmentMode(path, func(block Block) error {
+		records = append(records, block.Records...)
+		return nil
+	}, false, true, nil)
+	return records, info.Size(), err
+}
+
+func (s *BlockStore) NeedsRotation(frameBytes int64) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.failed {
+		return false, fmt.Errorf("block store is closed or requires recovery")
+	}
+	if frameBytes < 1 || frameBytes > s.limits.MaxSegmentBytes {
+		return false, fmt.Errorf("block frame exceeds segment limit")
+	}
+	return len(s.paths) == 0 || frameBytes > s.limits.MaxSegmentBytes-s.fileSize, nil
+}
+
+func (s *BlockStore) RemoveSegment(path string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.failed {
+		return fmt.Errorf("block store is closed or requires recovery")
+	}
+	if !s.containsPath(path) {
+		return fmt.Errorf("segment does not belong to block store")
+	}
+	if s.file != nil && filepath.Clean(path) == filepath.Clean(s.paths[len(s.paths)-1]) {
+		if err := s.syncAndClose(); err != nil {
+			s.failed = true
+			return err
+		}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("stat segment before removal: %w", err)
+	}
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("remove block segment: %w", err)
+	}
+	remaining := s.paths[:0]
+	for _, existing := range s.paths {
+		if filepath.Clean(existing) != filepath.Clean(path) {
+			remaining = append(remaining, existing)
+		}
+	}
+	s.paths = remaining
+	s.used -= info.Size()
+	s.fileSize = 0
+	if len(s.paths) > 0 {
+		lastInfo, err := os.Stat(s.paths[len(s.paths)-1])
+		if err != nil {
+			s.failed = true
+			return fmt.Errorf("stat latest segment after removal: %w", err)
+		}
+		s.fileSize = lastInfo.Size()
+	}
+	s.stats = BlockStoreStats{}
+	for _, segment := range s.paths {
+		if err := s.scanSegmentMode(segment, nil, true, true, nil); err != nil {
+			s.failed = true
+			return fmt.Errorf("recount segment after removal: %w", err)
+		}
+	}
+	s.stats.Segments = len(s.paths)
+	s.stats.StoredBytes = s.used
+	if s.stats.PayloadBytes+s.stats.FrameBytes+s.stats.CodecIDBytes+s.stats.UnparsedBytes != s.used {
+		s.failed = true
+		return fmt.Errorf("block store byte accounting mismatch after removal")
+	}
+	return syncDirectory(filepath.Dir(path))
+}
+
+func (s *BlockStore) containsPath(path string) bool {
+	for _, existing := range s.paths {
+		if filepath.Clean(existing) == filepath.Clean(path) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *BlockStore) scanSegment(path string, visit func(Block) error, track bool) (result error) {
-	file, err := os.Open(path)
+	return s.scanSegmentMode(path, visit, track, false, nil)
+}
+
+func (s *BlockStore) scanSegmentMode(path string, visit func(Block) error, track, recover bool, handler SegmentFaultHandler) (result error) {
+	var file *os.File
+	var err error
+	if recover {
+		file, err = os.OpenFile(path, os.O_RDWR, 0)
+	} else {
+		file, err = os.Open(path)
+	}
 	if err != nil {
 		return err
 	}
@@ -236,30 +422,145 @@ func (s *BlockStore) scanSegment(path string, visit func(Block) error, track boo
 		}
 	}()
 	for {
-		envelope, err := readSegmentFrame(file)
+		offset, err := file.Seek(0, io.SeekCurrent)
+		if err != nil {
+			return err
+		}
+		var envelope []byte
+		var frameBytes int64
+		if recover {
+			envelope, frameBytes, err = readSegmentFrameForRecovery(file)
+		} else {
+			envelope, err = readSegmentFrame(file)
+			if err == nil {
+				frameBytes = int64(segmentFrameHeaderBytes + len(envelope))
+			}
+		}
 		if err == io.EOF {
 			return nil
 		}
 		if err != nil {
+			var fault segmentFrameFault
+			if recover && errors.As(err, &fault) {
+				report := SegmentFault{
+					Segment: filepath.Base(path), Offset: offset, Reason: fault.reason,
+					FrameBytes: fault.frameBytes, BoundaryKnown: fault.boundaryKnown,
+				}
+				if handler != nil {
+					if callbackErr := handler(report); callbackErr != nil {
+						return fmt.Errorf("report segment recovery fault: %w", callbackErr)
+					}
+				}
+				if fault.boundaryKnown {
+					if track {
+						s.stats.UnparsedBytes += fault.frameBytes
+					}
+					continue
+				}
+				if !recover {
+					return err
+				}
+				if truncateErr := file.Truncate(offset); truncateErr != nil {
+					return fmt.Errorf("truncate unrecoverable segment tail: %w", truncateErr)
+				}
+				if syncErr := file.Sync(); syncErr != nil {
+					return fmt.Errorf("sync truncated segment tail: %w", syncErr)
+				}
+				return nil
+			}
 			return err
 		}
 		if len(envelope) < 2 || int(envelope[0])+1 >= len(envelope) {
-			return fmt.Errorf("invalid block codec envelope")
+			err = fmt.Errorf("invalid block codec envelope")
+			if !recover {
+				return err
+			}
+			if handler != nil {
+				if callbackErr := handler(SegmentFault{
+					Segment: filepath.Base(path), Offset: offset, Reason: err.Error(),
+					FrameBytes: frameBytes, BoundaryKnown: true,
+				}); callbackErr != nil {
+					return fmt.Errorf("report invalid block envelope: %w", callbackErr)
+				}
+			}
+			if track {
+				s.stats.UnparsedBytes += frameBytes
+			}
+			continue
 		}
 		nameLength := int(envelope[0])
 		if string(envelope[1:1+nameLength]) != s.codec.Name() {
-			return fmt.Errorf("block codec does not match configured codec")
+			err = fmt.Errorf("block codec does not match configured codec")
+			if !recover {
+				return err
+			}
+			if handler != nil {
+				if callbackErr := handler(SegmentFault{
+					Segment: filepath.Base(path), Offset: offset, Reason: err.Error(),
+					FrameBytes: frameBytes, BoundaryKnown: true,
+				}); callbackErr != nil {
+					return fmt.Errorf("report codec mismatch: %w", callbackErr)
+				}
+			}
+			if track {
+				s.stats.UnparsedBytes += frameBytes
+			}
+			continue
 		}
 		payload := envelope[1+nameLength:]
 		if len(payload) > s.limits.MaxBlockBytes {
-			return fmt.Errorf("stored block exceeds configured byte limit")
+			err = fmt.Errorf("stored block exceeds configured byte limit")
+			if !recover {
+				return err
+			}
+			if handler != nil {
+				if callbackErr := handler(SegmentFault{
+					Segment: filepath.Base(path), Offset: offset, Reason: err.Error(),
+					FrameBytes: frameBytes, BoundaryKnown: true,
+				}); callbackErr != nil {
+					return fmt.Errorf("report oversized block: %w", callbackErr)
+				}
+			}
+			if track {
+				s.stats.UnparsedBytes += frameBytes
+			}
+			continue
 		}
 		block, err := s.codec.DecodeBlock(payload)
 		if err != nil {
+			if recover {
+				if handler != nil {
+					if callbackErr := handler(SegmentFault{
+						Segment: filepath.Base(path), Offset: offset, Reason: "decode stored block: " + err.Error(),
+						FrameBytes: frameBytes, BoundaryKnown: true,
+					}); callbackErr != nil {
+						return fmt.Errorf("report undecodable stored block: %w", callbackErr)
+					}
+				}
+				if track {
+					s.stats.UnparsedBytes += frameBytes
+				}
+				continue
+			}
 			return fmt.Errorf("decode stored block: %w", err)
 		}
 		if len(block.Records) > s.limits.MaxBlockRecords {
-			return fmt.Errorf("stored block exceeds configured record limit")
+			err = fmt.Errorf("stored block exceeds configured record limit")
+			if !recover {
+				return err
+			}
+			if handler != nil {
+				if callbackErr := handler(SegmentFault{
+					Segment: filepath.Base(path), Offset: offset, Reason: err.Error(),
+					FrameBytes: frameBytes, BoundaryKnown: true,
+				}); callbackErr != nil {
+					return fmt.Errorf("report oversized record count: %w", callbackErr)
+				}
+			}
+			if track {
+				s.stats.UnparsedBytes += frameBytes
+			}
+			continue
 		}
 		if track {
 			s.stats.Blocks++
@@ -278,6 +579,12 @@ func (s *BlockStore) scanSegment(path string, visit func(Block) error, track boo
 
 func (s *BlockStore) syncAndClose() error {
 	syncErr := s.file.Sync()
+	if syncErr == nil && s.dirSyncPending {
+		syncErr = syncDirectory(s.dir)
+		if syncErr == nil {
+			s.dirSyncPending = false
+		}
+	}
 	closeErr := s.file.Close()
 	s.file = nil
 	if syncErr != nil {

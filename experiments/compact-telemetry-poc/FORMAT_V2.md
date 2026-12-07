@@ -1,8 +1,9 @@
-# Suite v2 experimental formats and block-store prototype
+# Suite v2 experimental formats and journal foundation
 
 These are experimental formats, not production selections. Suite v1 and its
-results are unchanged. The six v2 codecs use the existing `Codec` interface;
-they are not yet integrated with the v1 HTTP receiver or journal.
+results are unchanged. The six v2 codecs use the existing `Codec` interface.
+The Stage 1 local journal uses that interface independently of any wire codec;
+it is not integrated with the v1 HTTP receiver.
 
 ## Schema and logical layout
 
@@ -59,24 +60,58 @@ after a string exception. Four two-bit quality codes fit in one byte
 (`valid=0`, `missing=1`, `invalid=2`, `unsupported=3`); unused high bits must
 be zero. Values remain lossless eight-byte binary64/null representations.
 
+## Stage 1 journal organization
+
+`LocalJournal` preserves block-based append-only segments and gives each
+retention priority its own segment lane: P1 critical, P2 actuator, P3 routine,
+and P4 debug. A block never mixes priorities. Retention considers lower
+priorities first and oldest segments within a priority; it does not evict an
+equal- or higher-priority segment to admit an incoming record. If capacity
+cannot be made while preserving that rule, the incoming buffered allocation is
+rejected and reported.
+
+The protected `protected-state.bin` file has two CRC-protected generation
+slots. It stores a persistent device UUID, the next per-device sequence,
+pending allocated identities, and active policy/configuration references.
+Allocation state is synchronized before `Append` returns. An append can be
+buffered; only a successful block write and `Sync`, followed by protected
+allocation completion, produces `durably_confirmed`. Sequence numbers are
+never reused when buffered allocations are interrupted.
+
+Capacity reclamation follows this order: plan eligible segments; write and
+synchronize the incoming block; persist protected completion; append a
+deterministic loss-ledger intent; remove the eligible segment and synchronize
+its directory; then append a completion record. Recovery checks the intended
+source and incoming identities and resumes or cancels an incomplete intent.
+The append-only `loss-ledger.ctj` is frame-checked, entry-ID-checked, bounded by
+`MaxLossLedgerBytes`, and stores exact record IDs for known eviction and
+interrupted allocations. Historical events are not compacted in Stage 1.
+
+`MaxTotalBytes` is the settled journal budget. During one segment-reclamation
+transaction, the bounded transient ceiling is
+`MaxTotalBytes + MaxSegmentBytes + MaxLossLedgerBytes`; `Stats` reports this
+separately as `transient_limit_bytes`. Other bounds include block/segment
+sizes and counts, buffered identities, protected-state slots, loss-ledger
+bytes and the recovery sequence bitmap. These are configuration limits, not
+hard process-memory caps; no Stage 1 memory-growth measurement is available.
+
 ## Segment framing and durability boundary
 
 A segment holds consecutive independent `CTJ2` frames. Each frame has four
 magic bytes, a uint32 payload length, CRC-32/IEEE of the payload, and the
 payload. The payload is a one-byte codec-name length, codec name, and encoded
-block. On reopen the store checks the selected codec name, frame lengths,
-checksums, and each decoded block. Invalid or incomplete data returns an
-explicit error; automatic quarantine, salvage, and loss-ledger persistence are
-not implemented. A valid frame length allows the framing primitive to continue
-after a corrupt payload, but a damaged frame header may prevent locating later
-blocks.
+block. Recovery skips independently framed checksum/decode failures, reports
+them to the loss ledger, and truncates an incomplete or unlocatable tail.
+Later blocks are recovered only when the damaged frame boundary is trustworthy;
+an invalid header may prevent safe salvage of following bytes. Unsupported
+codec/schema references are isolated as frame faults, not silently decoded.
 
 `BlockStore.AppendBlock` writes a frame but does **not** claim it is durable.
-`Sync` requests an OS file sync; rotation and successful `Close` also sync.
-The implementation does not sync directory entries, certify filesystem or
-hardware power-loss behavior, or coordinate multiple processes. It bounds
-block records and bytes, segment bytes and count, and total segment-file
-bytes; it rejects writes when limits are reached. It does **not** implement
-priority eviction, persistent device/sequence allocation, loss reporting,
-acknowledgements, cleanup, automatic repair, a schema registry or the
-production journal API. The caller must enforce a single writer.
+`Sync` requests an OS file sync and, where supported, a directory sync for new
+segment entries; rotation and successful `Close` also synchronize. The Windows
+directory-sync helper is a no-op, so directory-entry durability is not
+established there. Host filesystem tests do not certify hardware power-loss
+behavior or coordinate multiple processes. The caller must enforce a single
+writer. Durable acknowledgements, retry integration, acknowledgement-driven
+reclamation, schema lifecycle and production journal integration remain
+deferred.

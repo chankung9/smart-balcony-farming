@@ -12,6 +12,21 @@ const segmentFrameHeaderBytes = 12
 
 var errIncompleteSegmentFrame = errors.New("incomplete segment frame")
 
+type segmentFrameFault struct {
+	reason        string
+	frameBytes    int64
+	boundaryKnown bool
+	cause         error
+}
+
+func (f segmentFrameFault) Error() string {
+	return f.reason
+}
+
+func (f segmentFrameFault) Unwrap() error {
+	return f.cause
+}
+
 func writeSegmentFrame(w io.Writer, payload []byte) error {
 	if len(payload) == 0 || len(payload) > MaxPayloadBytes {
 		return fmt.Errorf("segment frame payload length outside supported bounds")
@@ -29,6 +44,41 @@ func writeSegmentFrame(w io.Writer, payload []byte) error {
 		}
 	}
 	return nil
+}
+
+func readSegmentFrameForRecovery(r io.Reader) ([]byte, int64, error) {
+	var header [segmentFrameHeaderBytes]byte
+	n, err := io.ReadFull(r, header[:])
+	if err != nil {
+		if err == io.EOF && n == 0 {
+			return nil, 0, io.EOF
+		}
+		return nil, 0, segmentFrameFault{
+			reason: fmt.Sprintf("%v: incomplete header: %v", errIncompleteSegmentFrame, err), cause: errIncompleteSegmentFrame,
+		}
+	}
+	if string(header[:4]) != "CTJ2" {
+		return nil, 0, segmentFrameFault{reason: "invalid segment frame magic"}
+	}
+	length := binary.LittleEndian.Uint32(header[4:8])
+	if length == 0 || length > MaxPayloadBytes {
+		return nil, 0, segmentFrameFault{
+			reason: fmt.Sprintf("invalid segment frame payload length %d", length),
+		}
+	}
+	payload := make([]byte, int(length))
+	if _, err := io.ReadFull(r, payload); err != nil {
+		return nil, 0, segmentFrameFault{
+			reason: fmt.Sprintf("%v: incomplete payload: %v", errIncompleteSegmentFrame, err), cause: errIncompleteSegmentFrame,
+		}
+	}
+	frameBytes := int64(segmentFrameHeaderBytes) + int64(length)
+	if crc32.ChecksumIEEE(payload) != binary.LittleEndian.Uint32(header[8:12]) {
+		return nil, frameBytes, segmentFrameFault{
+			reason: "segment frame checksum mismatch", frameBytes: frameBytes, boundaryKnown: true,
+		}
+	}
+	return payload, frameBytes, nil
 }
 
 func readSegmentFrame(r io.Reader) ([]byte, error) {

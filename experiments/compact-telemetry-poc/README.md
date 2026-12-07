@@ -3,13 +3,35 @@
 ## Suite v2: incomplete block-store prototype
 
 The revised experiment is **BLOCKED**, not ready for PM review. R01–R06
-codecs, a bounded append-only block-store prototype, and preliminary physical
-measurements are available, but priority retention, persistent device and
-sequence state, acknowledgement/retry integration, crash-safe cleanup and the
-complete compatibility and reliability matrices are not implemented. The
-prototype must not replace the existing journal in an autonomous node.
+codecs and preliminary physical measurements are available. A Stage 1
+experimental journal now adds persistent device/sequence state, protected
+references, priority-isolated block lanes, a bounded loss ledger and
+interrupted-retention recovery. Its physical, corruption, resource and
+regression evidence is incomplete; acknowledgement/retry integration and
+schema lifecycle remain deferred. The prototype must not replace the existing
+journal in an autonomous node.
 See [FORMAT_V2.md](./FORMAT_V2.md), [REPORT.md](./REPORT.md) and
 [ACCEPTANCE.md](./ACCEPTANCE.md) for exact boundaries and remaining work.
+
+To run the bounded Stage 1 R06 physical journal workloads (B01, B02 and a
+90-day extension), verify at least 10 GiB of free space first. The test also
+enforces a 512 MiB working allowance, 256 MiB sampled-heap soft target,
+10-minute per-dataset limit, and configured journal/file limits:
+
+```powershell
+$env:GOMAXPROCS='2'
+$env:GOMEMLIMIT='192MiB'
+$env:TELEMETRY_V2_STAGE1_EVIDENCE='results\v2\stage1\local-journal-physical.json'
+go test -count=1 -run '^TestLocalJournalPhysicalStage1Evidence$' -v -timeout 40m .
+Remove-Item Env:\TELEMETRY_V2_STAGE1_EVIDENCE
+Remove-Item Env:\GOMAXPROCS
+Remove-Item Env:\GOMEMLIMIT
+```
+
+The test refuses to overwrite an existing evidence file and uses isolated
+temporary directories per workload. Heap sampling and `GOMEMLIMIT` are soft
+runtime controls, not hard process-memory limits; allocated-file measurement
+is available only on Windows and excludes filesystem metadata.
 
 From this directory, the six-codec, one-day physical-store experiment is:
 
@@ -117,10 +139,11 @@ per-device sequence numbers.
   protobuf blocks, and custom blocks hold shared provenance once per block.
 - `proto/telemetry.proto`: versioned Protocol Buffers schema.
 - `FORMAT_CUSTOM.md`: byte-level custom-format specification.
-- `journal.go`: bounded, CRC-framed, per-record segmented local journal,
-  persisted device/sequence state, recovery, priority retention, and data-loss
-  events. A segment is one telemetry entry; this deliberately simple host
-  experiment is not a production flash journal.
+- `local_journal.go` and `block_store.go`: Stage 1 bounded, block-based journal
+  foundation, protected identity/sequence state, priority lanes, retention
+  recovery and a persistent loss ledger. Stage 1 remains incomplete.
+- `journal.go`: historical v1 per-record journal; retained for baseline and
+  regression comparison, not replaced by the Stage 1 prototype.
 - `sync.go`: bounded HTTP receiver, batch codecs, record-level deduplication,
   partial acknowledgements, retry scheduling, and journal acknowledgement.
 - `*_test.go`: codec, schema, recovery, corruption, HTTP, identity, retry, and

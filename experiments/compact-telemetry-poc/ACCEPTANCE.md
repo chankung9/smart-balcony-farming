@@ -8,11 +8,11 @@ The historical statuses below apply only to suite v1. Revised scenario status:
 |---|---|---|
 | S01 | PARTIAL | All 26 dataset hashes match their historical manifests for each of six codecs, and the transition fixture reproduces. Additional schema-transition fixtures are missing. |
 | S02 | PARTIAL | All 156 matrix cases and 36 cross-codec fixture combinations round-trip; the complete input and schema matrix is not executed. |
-| S03 | PARTIAL | All 156 prototype segment-file measurements exist; grouped JSON control, protected state, acknowledgement, loss and retention accounting are missing. |
+| S03 | PARTIAL | All 156 prototype segment-file measurements exist, and Stage 1 has physical R06 journal accounting for B01, B02 and a 90-day workload. Grouped JSON control, comparable multi-codec complete-journal accounting and acknowledgement overhead remain missing. |
 | S04 | PARTIAL | Repeated codec CPU, allocations, heap and wall evidence and single prototype append/open/scan measurements exist; repeated journal and synchronization evidence is missing. |
-| S05 | PARTIAL | Both B06 variants were physically written and reopened for all six codecs; priority retention, explicit losses and protected next-sequence continuity are missing. |
-| S06 | PARTIAL | In-process close/reopen and incomplete-tail rejection are tested; process restart, protected identity/sequence and interruption boundaries are missing. |
-| S07 | PARTIAL | Frame checksum, torn frame and later-frame primitives are tested; complete journal isolation and loss reporting are missing. |
+| S05 | PARTIAL | Historical B06 prototype runs remain available. Stage 1 measured R06 accumulation at B01, B02 and 90 days without eviction; an interrupted-retention recovery test verifies exact loss counts. Capacity-pressure physical evidence and equivalent multi-codec measurements remain missing. |
+| S06 | PARTIAL | Stage 1 verifies persistent identity, references, sequence continuity and retained record IDs across restart for R01–R06, plus subprocess termination during a buffered allocation. Other write/sync interruption boundaries and the full authoritative recovery matrix remain untested. |
+| S07 | PARTIAL | Stage 1 recovers valid blocks around a corrupted middle payload, reports a truncated final frame, and truncates an unlocatable corrupted header without accepting later bytes. Unsupported codec/schema references, segment quarantine and the full loss-accounting matrix remain untested. |
 | S08 | PARTIAL | Re-encoding/regrouping preserves records across 36 codec pairs; a store-to-HTTP test exercises repeat requests and conflict rejection, but v2 retry integration is missing. |
 | S09 | PARTIAL | The store-to-HTTP test exercises partial acknowledgement and leaves retained records intact; persistent acknowledgements and safe cleanup are not implemented. |
 | S10 | PARTIAL | Selected unknown schema, field, dictionary and version cases are tested; the full matrix for every candidate is missing. |
@@ -25,6 +25,12 @@ Evidence: `columnar_codec_test.go`, `fixture_v2_test.go`,
 [FORMAT_V2.md](./FORMAT_V2.md) and [REPORT.md](./REPORT.md) for resource
 boundaries. PASS requires every assertion in the revised issue, not just these
 prototype checks.
+
+Stage 1 focused evidence is in `local_journal_test.go`:
+`TestLocalJournalIdentityProtectedStateAndCodecRestart`,
+`TestLocalJournalRecoversInterruptedRetentionAfterDurableIncomingBlock`, and
+`TestLocalJournalRecoversSequenceAfterAbruptProcessExit`. These tests are not
+physical workload measurements and do not complete S03, S05, S06 or S07.
 
 ## Historical suite v1
 
