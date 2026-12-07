@@ -1,0 +1,637 @@
+{
+  "go_version": "go1.27.1",
+  "os": "windows",
+  "architecture": "amd64",
+  "measurements": [
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C01 JSON Lines",
+      "form": "individual",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 323043016,
+      "wall_nanoseconds": 792151100,
+      "process_cpu_nanoseconds": 78125000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 5379624,
+        "sampled_peak_gc_live_bytes": 3242744,
+        "samples": 610
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C01 grouped JSON",
+      "form": "shared-metadata block",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 250812464,
+      "wall_nanoseconds": 508209500,
+      "process_cpu_nanoseconds": 140625000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 7229880,
+        "sampled_peak_gc_live_bytes": 4432464,
+        "samples": 423
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C02 CBOR",
+      "form": "individual",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 133719088,
+      "wall_nanoseconds": 316553100,
+      "process_cpu_nanoseconds": 62500000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3852984,
+        "sampled_peak_gc_live_bytes": 788664,
+        "samples": 301
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C02 CBOR",
+      "form": "shared-metadata block",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 142112760,
+      "wall_nanoseconds": 256429300,
+      "process_cpu_nanoseconds": 31250000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3909224,
+        "sampled_peak_gc_live_bytes": 891864,
+        "samples": 258
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C03 Protocol Buffers",
+      "form": "individual",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 132058504,
+      "wall_nanoseconds": 314985700,
+      "process_cpu_nanoseconds": 78125000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3866488,
+        "sampled_peak_gc_live_bytes": 828248,
+        "samples": 295
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C03 Protocol Buffers",
+      "form": "shared-metadata block",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 158710576,
+      "wall_nanoseconds": 253712600,
+      "process_cpu_nanoseconds": 46875000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3833104,
+        "sampled_peak_gc_live_bytes": 1186624,
+        "samples": 250
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C04 custom packed",
+      "form": "versioned block",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 118886704,
+      "wall_nanoseconds": 235323600,
+      "process_cpu_nanoseconds": 15625000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3876728,
+        "sampled_peak_gc_live_bytes": 934056,
+        "samples": 237
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C01 JSON Lines",
+      "form": "individual",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 322958200,
+      "wall_nanoseconds": 697064100,
+      "process_cpu_nanoseconds": 62500000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 6446432,
+        "sampled_peak_gc_live_bytes": 3425392,
+        "samples": 648
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C01 grouped JSON",
+      "form": "shared-metadata block",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 250820296,
+      "wall_nanoseconds": 430209900,
+      "process_cpu_nanoseconds": 78125000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3852656,
+        "sampled_peak_gc_live_bytes": 925032,
+        "samples": 432
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C02 CBOR",
+      "form": "individual",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 133732368,
+      "wall_nanoseconds": 308213900,
+      "process_cpu_nanoseconds": 62500000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3874248,
+        "sampled_peak_gc_live_bytes": 877416,
+        "samples": 309
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C02 CBOR",
+      "form": "shared-metadata block",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 143724592,
+      "wall_nanoseconds": 255673200,
+      "process_cpu_nanoseconds": 31250000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 4304072,
+        "sampled_peak_gc_live_bytes": 1202664,
+        "samples": 256
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C03 Protocol Buffers",
+      "form": "individual",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 132046656,
+      "wall_nanoseconds": 301775900,
+      "process_cpu_nanoseconds": 46875000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 6580032,
+        "sampled_peak_gc_live_bytes": 3635544,
+        "samples": 285
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C03 Protocol Buffers",
+      "form": "shared-metadata block",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 158703592,
+      "wall_nanoseconds": 261172200,
+      "process_cpu_nanoseconds": 62500000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3932552,
+        "sampled_peak_gc_live_bytes": 1006568,
+        "samples": 242
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C04 custom packed",
+      "form": "versioned block",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 118876608,
+      "wall_nanoseconds": 235036400,
+      "process_cpu_nanoseconds": 15625000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3861104,
+        "sampled_peak_gc_live_bytes": 759736,
+        "samples": 237
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C01 JSON Lines",
+      "form": "individual",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 322995648,
+      "wall_nanoseconds": 682098000,
+      "process_cpu_nanoseconds": 109375000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3806392,
+        "sampled_peak_gc_live_bytes": 697720,
+        "samples": 684
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C01 grouped JSON",
+      "form": "shared-metadata block",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 250926912,
+      "wall_nanoseconds": 461732900,
+      "process_cpu_nanoseconds": 109375000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3956576,
+        "sampled_peak_gc_live_bytes": 1354064,
+        "samples": 429
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C02 CBOR",
+      "form": "individual",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 133683216,
+      "wall_nanoseconds": 299955800,
+      "process_cpu_nanoseconds": 46875000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3881352,
+        "sampled_peak_gc_live_bytes": 788264,
+        "samples": 301
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C02 CBOR",
+      "form": "shared-metadata block",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 143311960,
+      "wall_nanoseconds": 260352100,
+      "process_cpu_nanoseconds": 78125000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3923048,
+        "sampled_peak_gc_live_bytes": 976496,
+        "samples": 262
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C03 Protocol Buffers",
+      "form": "individual",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 132037432,
+      "wall_nanoseconds": 253072000,
+      "process_cpu_nanoseconds": 0,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3966888,
+        "sampled_peak_gc_live_bytes": 710600,
+        "samples": 246
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C03 Protocol Buffers",
+      "form": "shared-metadata block",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 158700136,
+      "wall_nanoseconds": 244424100,
+      "process_cpu_nanoseconds": 15625000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3858152,
+        "sampled_peak_gc_live_bytes": 878256,
+        "samples": 243
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-regular",
+      "format": "C04 custom packed",
+      "form": "versioned block",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 118868480,
+      "wall_nanoseconds": 250774700,
+      "process_cpu_nanoseconds": 46875000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3926008,
+        "sampled_peak_gc_live_bytes": 749752,
+        "samples": 249
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C01 JSON Lines",
+      "form": "individual",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 325692128,
+      "wall_nanoseconds": 739370200,
+      "process_cpu_nanoseconds": 218750000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3972312,
+        "sampled_peak_gc_live_bytes": 1494960,
+        "samples": 728
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C01 grouped JSON",
+      "form": "shared-metadata block",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 254749776,
+      "wall_nanoseconds": 472445100,
+      "process_cpu_nanoseconds": 93750000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3883896,
+        "sampled_peak_gc_live_bytes": 979776,
+        "samples": 444
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C02 CBOR",
+      "form": "individual",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 136044792,
+      "wall_nanoseconds": 308585400,
+      "process_cpu_nanoseconds": 46875000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3850968,
+        "sampled_peak_gc_live_bytes": 880888,
+        "samples": 292
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C02 CBOR",
+      "form": "shared-metadata block",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 145156184,
+      "wall_nanoseconds": 260587700,
+      "process_cpu_nanoseconds": 0,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3952368,
+        "sampled_peak_gc_live_bytes": 955072,
+        "samples": 262
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C03 Protocol Buffers",
+      "form": "individual",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 139535528,
+      "wall_nanoseconds": 266449400,
+      "process_cpu_nanoseconds": 62500000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3897912,
+        "sampled_peak_gc_live_bytes": 935680,
+        "samples": 261
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C03 Protocol Buffers",
+      "form": "shared-metadata block",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 167795024,
+      "wall_nanoseconds": 290177900,
+      "process_cpu_nanoseconds": 78125000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3849096,
+        "sampled_peak_gc_live_bytes": 1109128,
+        "samples": 270
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C04 custom packed",
+      "form": "versioned block",
+      "iteration": 1,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 120673480,
+      "wall_nanoseconds": 249347200,
+      "process_cpu_nanoseconds": 31250000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 4086024,
+        "sampled_peak_gc_live_bytes": 1168640,
+        "samples": 251
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C01 JSON Lines",
+      "form": "individual",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 325704456,
+      "wall_nanoseconds": 736283600,
+      "process_cpu_nanoseconds": 109375000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 7328504,
+        "sampled_peak_gc_live_bytes": 4272376,
+        "samples": 708
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C01 grouped JSON",
+      "form": "shared-metadata block",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 254961696,
+      "wall_nanoseconds": 451604200,
+      "process_cpu_nanoseconds": 31250000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3969432,
+        "sampled_peak_gc_live_bytes": 967104,
+        "samples": 433
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C02 CBOR",
+      "form": "individual",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 136063256,
+      "wall_nanoseconds": 313895100,
+      "process_cpu_nanoseconds": 62500000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3847800,
+        "sampled_peak_gc_live_bytes": 890392,
+        "samples": 314
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C02 CBOR",
+      "form": "shared-metadata block",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 144513888,
+      "wall_nanoseconds": 265109400,
+      "process_cpu_nanoseconds": 46875000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 5531976,
+        "sampled_peak_gc_live_bytes": 3145456,
+        "samples": 261
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C03 Protocol Buffers",
+      "form": "individual",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 139520184,
+      "wall_nanoseconds": 289292600,
+      "process_cpu_nanoseconds": 0,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 4021312,
+        "sampled_peak_gc_live_bytes": 826096,
+        "samples": 282
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C03 Protocol Buffers",
+      "form": "shared-metadata block",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 167781592,
+      "wall_nanoseconds": 270099000,
+      "process_cpu_nanoseconds": 46875000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 8803152,
+        "sampled_peak_gc_live_bytes": 5184256,
+        "samples": 252
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C04 custom packed",
+      "form": "versioned block",
+      "iteration": 2,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 120673144,
+      "wall_nanoseconds": 248225400,
+      "process_cpu_nanoseconds": 62500000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3873192,
+        "sampled_peak_gc_live_bytes": 928160,
+        "samples": 249
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C01 JSON Lines",
+      "form": "individual",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 325760912,
+      "wall_nanoseconds": 696434100,
+      "process_cpu_nanoseconds": 78125000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3882848,
+        "sampled_peak_gc_live_bytes": 1017112,
+        "samples": 682
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C01 grouped JSON",
+      "form": "shared-metadata block",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 254736336,
+      "wall_nanoseconds": 454638500,
+      "process_cpu_nanoseconds": 78125000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3953160,
+        "sampled_peak_gc_live_bytes": 964208,
+        "samples": 450
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C02 CBOR",
+      "form": "individual",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 136041624,
+      "wall_nanoseconds": 317467400,
+      "process_cpu_nanoseconds": 31250000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3875992,
+        "sampled_peak_gc_live_bytes": 778112,
+        "samples": 311
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C02 CBOR",
+      "form": "shared-metadata block",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 144235840,
+      "wall_nanoseconds": 262437000,
+      "process_cpu_nanoseconds": 46875000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3905088,
+        "sampled_peak_gc_live_bytes": 1207656,
+        "samples": 260
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C03 Protocol Buffers",
+      "form": "individual",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 139519816,
+      "wall_nanoseconds": 260913200,
+      "process_cpu_nanoseconds": 0,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3967928,
+        "sampled_peak_gc_live_bytes": 835072,
+        "samples": 255
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C03 Protocol Buffers",
+      "form": "shared-metadata block",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 167779928,
+      "wall_nanoseconds": 257413700,
+      "process_cpu_nanoseconds": 46875000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 6873944,
+        "sampled_peak_gc_live_bytes": 3994968,
+        "samples": 241
+      }
+    },
+    {
+      "dataset": "B02-30d-5m-irregular",
+      "format": "C04 custom packed",
+      "form": "versioned block",
+      "iteration": 3,
+      "observations": 43200,
+      "aggregate_allocated_bytes": 120681240,
+      "wall_nanoseconds": 250744500,
+      "process_cpu_nanoseconds": 15625000,
+      "heap": {
+        "sampled_peak_heap_alloc_bytes": 3895976,
+        "sampled_peak_gc_live_bytes": 791056,
+        "samples": 251
+      }
+    }
+  ]
+}

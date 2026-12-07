@@ -77,11 +77,12 @@ and temporal resolution are inherited from the block header.
 
 ## Boundaries and recovery
 
-The HTTP request body or one journal segment is one block. The declared length
-must exactly equal the received block size. The CRC is checked before decoding
-records. A corrupt block is rejected as one unit; independent later blocks can
-still be decoded because their boundaries are external. There is no multi-block
-stream resynchronization marker.
+One HTTP request body is one block. The existing journal instead stores framed
+JSON records, not custom blocks. The declared length must exactly equal the
+received block size. The CRC is checked before decoding records. A corrupt
+block is rejected as one unit; independent later blocks can still be decoded
+because their boundaries are external. There is no multi-block stream
+resynchronization marker.
 
 Unknown format/schema/dictionary versions are rejected explicitly. Any field
 layout or dictionary semantic change requires a new schema version. The custom

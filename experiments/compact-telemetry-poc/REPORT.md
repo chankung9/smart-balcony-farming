@@ -2,12 +2,12 @@
 
 ## Outcome
 
-**BLOCKED — implementation is complete, but acceptance evidence is not.** The
-POC and its Go regressions pass, and the full synthetic benchmark ran. S04 lacks
-peak-heap/CPU measurements; S05 does not physically journal the largest
-long-offline streams; the existing Python regression suite could not run
-because Python is unavailable. These are explicit evidence gaps, not
-production-readiness claims. Scenario details are in [ACCEPTANCE.md](./ACCEPTANCE.md).
+**BLOCKED — acceptance evidence is incomplete.** The full synthetic benchmark,
+resource measurements, and Go/Python regression tests ran. S03 uses calculated
+journal-storage bytes for most cases; S05 does not physically journal the
+largest workload; S10 does not yet demonstrate the complete schema-evolution
+matrix for every candidate. These are evidence gaps, not production-readiness
+claims. See [ACCEPTANCE.md](./ACCEPTANCE.md).
 
 This experiment does not select a final format, modify T05/T06/T07/T09, change
 the PostgreSQL-only Relational + JSONB direction, or implement a backend.
@@ -30,9 +30,10 @@ Host: Windows 11 Pro 10.0.22631, x86-64, Intel Core i5-12400 (12 logical CPUs),
 in [DEPENDENCIES.md](./DEPENDENCIES.md). The benchmark warms all seven forms
 with a one-hour dataset; performance samples are three iterations on both
 regular and irregular B02 (30-day, five-minute) datasets. The 42 raw samples
-are the source for the medians below. Allocation counts are aggregate Go
-allocations; the benchmark does not measure peak heap or CPU time. These host
-timings are not ESP32 estimates.
+are the source for the medians below. A separate instrumented run records
+aggregate allocations, sampled heap, process CPU and wall time; these
+measurements have distinct boundaries described below. Host timings are not
+ESP32 estimates.
 
 ## Storage results
 
@@ -87,8 +88,43 @@ iterations for each timestamp variant):
 
 Repeated raw samples are retained in `results/performance_repeats.jsonl`.
 Rates are Go-host measurements from a single host/run, not confidence
-intervals. Aggregate allocated bytes are also reported there. Peak memory and
-CPU time were not measured.
+intervals. Aggregate allocated bytes are also reported there.
+
+### Instrumented resource evidence
+
+The opt-in test warms each form, then separately runs three iterations for each
+regular/irregular B02 input (42 measurements). `results/resource_evidence.json`
+contains every observation, iteration, wall time, process CPU time, aggregate
+allocated bytes, observed heap peaks and sample count. Each run samples
+`runtime.MemStats.HeapAlloc` and `/gc/heap/live:bytes` nominally every 1 ms,
+including start/end samples. HeapAlloc includes objects not yet collected;
+the GC metric is the last completed collection's live heap. Both reported
+maxima are sampled observations, not exact continuous peak live memory.
+
+CPU is the Windows `GetProcessTimes` kernel-plus-user process-time delta, not
+wall time. It includes the sampler, runtime and all other goroutines, and has
+coarse accounting: some short samples recorded zero, so they cannot resolve
+small CPU differences. An independent PowerShell CPU-bound-loop check reported
+0.250 process CPU seconds over 2.009 wall seconds on this shared host; these
+numbers should not be interpreted as dedicated-host utilization. Wall time
+spans the full `RunBenchmark` call and
+sampler, including dataset generation and journal-size calculation, not just
+codec work. Aggregate allocations come from the harness's MemStats interval
+and include generation, framing and instrumentation allocations. Sampling
+introduces overhead; do not compare these timings as uninstrumented codec
+performance or as ESP32 measurements.
+
+Ranges across six runs per form (MiB = 1,048,576 bytes; seconds):
+
+| Form | Wall s | CPU s | Sampled HeapAlloc MiB | Sampled GC live MiB | Allocated MiB |
+|---|---:|---:|---:|---:|---:|
+| JSON Lines | 0.682–0.792 | 0.063–0.219 | 3.63–6.99 | 0.67–4.07 | 308.00–310.67 |
+| Grouped JSON | 0.430–0.508 | 0.031–0.141 | 3.67–6.89 | 0.88–4.23 | 239.19–243.15 |
+| CBOR record | 0.300–0.317 | 0.031–0.063 | 3.67–3.70 | 0.74–0.85 | 127.49–129.76 |
+| CBOR block | 0.256–0.265 | 0.000–0.078 | 3.72–5.28 | 0.85–3.00 | 135.53–138.43 |
+| Protobuf record | 0.253–0.315 | 0.000–0.078 | 3.69–6.28 | 0.68–3.47 | 125.92–133.07 |
+| Protobuf block | 0.244–0.290 | 0.016–0.078 | 3.66–8.40 | 0.84–4.94 | 151.35–160.02 |
+| Custom block | 0.235–0.251 | 0.016–0.063 | 3.68–3.90 | 0.72–1.11 | 113.36–115.09 |
 
 ## Fidelity, reliability, and implementation evidence
 
@@ -108,11 +144,56 @@ bounded headers. The adjacent closed-loop test injects capacity/write errors,
 corruption, outage and timeout/retry failures while asserting local policy,
 safety and actuator execution continue.
 
+### Physical offline journal
+
+On NTFS with 4,096-byte clusters and 36,605,743,104 bytes free at preflight,
+the one-day, one-minute B01 test wrote 7,200 observations into 7,200 actual
+segment files. An 8 MiB journal cap and a 7,200-record input cap bounded the
+test. The files contained 3,077,506 logical bytes including state; Windows
+reported 3,104,792 allocated file bytes. Allocation excludes directory/MFT
+and other filesystem metadata and is not a measurement of total volume space.
+Enqueue took 12.445 seconds (578.5 records/s); a restart scan took 0.292
+seconds.
+
+Reopening with a 512 KiB journal cap retained 1,227 entries and reported
+5,973 capacity losses in priority/sequence order, with record IDs verified
+against the originals. All 100 designated high-priority records survived.
+Another 500 enqueues under pressure produced 499 additional reported losses.
+The cap held, and device identity, every initially recovered record ID, and
+sequence continuation through another restart were checked. Raw measurements
+are in `results/journal_evidence.json`. The `journal_content_bytes_after_reduction`
+value in that file is recorded after the additional pressure, while
+`retained_after_reduction` is from immediately after capacity reduction.
+
+The separate 30-day, five-minute B02 test wrote and recovered all 43,200
+records in 43,200 segments under a 32 MiB journal cap. It reported no losses;
+all record IDs and sequences survived restart, and the next sequence was
+43,201. Files totaled 18,504,633 logical bytes and 18,650,288 allocated file
+bytes under the same metadata exclusion. Enqueue took 78.388 seconds
+(551.1 records/s); the restart scan took 3.276 seconds. The complete Go test
+including file enumeration and temporary-directory cleanup took 297.19 seconds.
+The test was capped at 43,201 segments after the continuity check, and
+preflight showed 36,499,603,456 bytes free; a one-cluster-per-file planning
+estimate for 43,202 files was 176,955,392 bytes. Raw measurements are in
+`results/journal_month_evidence.json`.
+
+The largest B06 case would require 2,628,000 segment files. A one-cluster-per-
+file estimate alone is 10,764,288,000 bytes, excluding metadata and temporary
+files; this is a conservative planning estimate, not measured allocation.
+Creating that many filesystem entries on this shared host was not within the
+test's explicit resource envelope. Thus B06 physical retention/recovery and
+the actual upper filesystem limit remain **unverified**, not a failed
+benchmark and not a passed case. The generator and journal keep memory bounded
+in these experiments by the explicitly capped input/retained entries; the
+journal's in-memory entries and loss list grow with retained entries and losses
+and are not proven bounded for arbitrary operation.
+
 Go checks passed in the telemetry, closed-loop, container-water-balance, and
-virtual-device modules. The documented Python test command did not run because
-no interpreter is installed. `protoc` 29.3 is also unavailable, so generated
-message types were not produced; the benchmark uses pinned
-`google.golang.org/protobuf/encoding/protowire` directly.
+virtual-device modules. Ten Python adapter tests passed with an isolated Python
+3.12.8 interpreter. Protoc 29.3 and protoc-gen-go 1.36.6 generated types in an
+isolated temporary directory; generated record and block types exchanged
+payloads with the existing `protowire` codec in both directions. The generated
+files were cleaned up and were not committed.
 
 ## Portability, complexity, and limitations
 
@@ -127,9 +208,10 @@ message types were not produced; the benchmark uses pinned
 - The formats are Go-host implementations. No firmware, ESP32 memory/CPU,
   flash endurance, power-loss, physical radio, or hardware durability
   validation was performed.
-- Each journal segment contains one entry. Recovery and retention tests use
-  small fixtures; the long-duration benchmark streams records and computes
-  journal-content estimates but does not write millions of entries.
+- Each journal segment contains one entry. The physical journal tests use
+  explicit file and capacity limits; the B06 codec benchmark streams records
+  and computes a journal-content estimate but does not write millions of
+  entries.
 - HTTP acknowledgements are process-memory acceptance, not durable remote
   persistence. The receiver is intentionally test-only, with bounded payload,
   header, batch and acceptance limits and no production authentication/TLS.

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"hash/crc32"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,7 +226,8 @@ func TestSchemaVersionsAndDictionaryChangesAreExplicit(t *testing.T) {
 		t.Fatal(err)
 	}
 	customBlock[13] = 2
-	if _, err := (CustomCodec{}).DecodeBlock(customBlock); err == nil {
+	binary.LittleEndian.PutUint32(customBlock[len(customBlock)-4:], crc32.ChecksumIEEE(customBlock[:len(customBlock)-4]))
+	if _, err := (CustomCodec{}).DecodeBlock(customBlock); err == nil || !strings.Contains(err.Error(), "dictionary ID") {
 		t.Fatal("custom decoder accepted an unknown dictionary identifier")
 	}
 }

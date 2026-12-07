@@ -89,7 +89,32 @@ protoc --go_out=. --go_opt=module=compact-telemetry-poc proto/telemetry.proto
 The expected compiler output is `libprotoc 29.3`. Generation is reproducible
 from the checked-in schema and pinned plugin; generated files are intentionally
 not committed. `proto\generate.ps1` checks the compiler version and runs these
-steps.
+steps. To generate into a temporary directory and test interoperability with the
+existing wire codec, pass the full paths of the pinned tools:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\proto\verify.ps1 -Protoc <protoc.exe> -Plugin <protoc-gen-go.exe>
+```
+
+## Resource and journal evidence
+
+These opt-in Windows tests write their output files only after successful
+assertions. The journal tests use Go-owned temporary directories; check free
+disk space and file-count limits before running them.
+
+```powershell
+$env:TELEMETRY_RESOURCE_EVIDENCE = 'results\resource_evidence.json'
+go test -count=1 -run '^TestRepresentativeResourceEvidence$' -v -timeout 20m .
+Remove-Item Env:\TELEMETRY_RESOURCE_EVIDENCE
+$env:TELEMETRY_JOURNAL_EVIDENCE = 'results\journal_evidence.json'
+go test -count=1 -run '^TestPhysicalOfflineJournalEvidence$' -v -timeout 30m .
+Remove-Item Env:\TELEMETRY_JOURNAL_EVIDENCE
+$env:TELEMETRY_MONTH_JOURNAL_EVIDENCE = 'results\journal_month_evidence.json'
+go test -count=1 -run '^TestMonthOfflineJournalEvidence$' -v -timeout 30m .
+Remove-Item Env:\TELEMETRY_MONTH_JOURNAL_EVIDENCE
+```
+
+See `REPORT.md` for measurement boundaries, resource limits and limitations.
 
 ## Known limits
 
@@ -100,8 +125,9 @@ steps.
 - Receiver deduplication is in-memory and is not durable across restart.
 - The receiver is intentionally test-only: no authentication, TLS termination,
   production backend, or PostgreSQL persistence is provided.
-- Allocated-byte counts are aggregate Go allocations, not peak memory. Peak
-  heap and CPU time are not measured. Host Go timings are not ESP32 performance.
+- Aggregate allocated bytes, sampled heap allocation, GC-reported live heap,
+  Windows process CPU and wall time are separate measurements; sampled maxima
+  can miss peaks. Host Go timings are not ESP32 performance.
 - Long-run codec inputs are streamed; retained journal stress at the largest
   workload is not a hardware or endurance test.
 - A technical recommendation is advisory. T05, T06, T07, and T09 remain owner
