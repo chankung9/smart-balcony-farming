@@ -1,21 +1,22 @@
 # Compact telemetry storage and synchronization POC
 
-## Revised suite v2: Stage 2 ready for PM review
+## Revised suite v2: Stage 3 ready for PM review
 
 Stage 1 is accepted at the host-level POC boundary, and the minimal Stage 2
 HTTP synchronization scenarios SY01–SY06 pass against the actual `LocalJournal`.
 The implementation uses R06 packed-columnar storage and grouped JSON on the
 wire to demonstrate independently replaceable codecs. This is not completion
-of Issue #13: historical S01–S12 statuses are unchanged, and Stages 3–4,
-production persistence, and final technology decisions remain deferred.
-Historical physical evidence is preserved; Stage 2 did not rerun the benchmark
-matrix. This prototype must not replace a production journal in an autonomous
-node.
+of Issue #13: the minimal Stage 3 closed-loop scenarios IN01–IN04 and schema
+compatibility check now pass in the adjacent simulation POC. Historical
+S01–S12 statuses are unchanged; Stage 4, production persistence, and final
+technology decisions remain deferred. Historical physical evidence is
+preserved; Stages 2–3 did not rerun the benchmark matrix. This prototype must
+not replace a production journal in an autonomous node.
 
 See [FORMAT_V2.md](./FORMAT_V2.md) for format and sync boundaries,
-[ACCEPTANCE.md](./ACCEPTANCE.md) for Stage 1, Stage 2, and historical S01–S12
-status, and [REPORT.md](./REPORT.md) for results. Stage 2 evidence is under
-[results/v2/stage2/](./results/v2/stage2/); Stage 1 evidence remains under
+[ACCEPTANCE.md](./ACCEPTANCE.md) for Stage 1–3 and historical S01–S12 status,
+and [REPORT.md](./REPORT.md) for results. Stage 2 and Stage 3 evidence is under
+[results/v2/](./results/v2/); Stage 1 evidence remains under
 [results/v2/stage1/targeted-completion/](./results/v2/stage1/targeted-completion/).
 
 Reproduce the six Stage 2 scenarios from this directory with:
@@ -24,8 +25,15 @@ Reproduce the six Stage 2 scenarios from this directory with:
 go test -count=1 -run '^TestSyncLocalJournalSY0[1-6]' -v .
 ```
 
+Reproduce the Stage 3 integration and schema checks from
+`experiments/closed-loop-simulation-poc` with:
+
+```powershell
+go test -count=1 -run '^TestStage3(IN0[1-4].*|MinimalSchemaCompatibility)$' -v .
+```
+
 The executed command results and required four-module regression commands are
-recorded in `results/v2/stage2/execution.txt`.
+recorded in `results/v2/stage3/execution.txt`.
 
 To run the bounded Stage 1 R06 physical journal workloads (B01, B02 and a
 90-day extension), verify at least 10 GiB of free space first. The test also

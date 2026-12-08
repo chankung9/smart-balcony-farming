@@ -1,10 +1,11 @@
 # Acceptance evidence
 
-## Revised suite v2 — Stage 2 ready for PM review; overall POC incomplete
+## Revised suite v2 — Stage 3 ready for PM review; overall POC incomplete
 
 Stage 1 is accepted at the host-level POC boundary, and revised Stage 2
-scenarios SY01–SY06 pass. This does not complete Issue #13 or promote any
-historical S01–S12 status. The suite remains experimental, with Stages 3–4
+scenarios SY01–SY06 pass; revised Stage 3 scenarios IN01–IN04 and minimal
+schema compatibility also pass. This does not complete Issue #13 or promote
+any historical S01–S12 status. The suite remains experimental, with Stage 4
 deferred. The v2 S01–S12 statuses below remain unchanged:
 
 | Scenario | Status | Executed evidence and remaining gap |
@@ -19,7 +20,7 @@ deferred. The v2 S01–S12 statuses below remain unchanged:
 | S08 | PARTIAL | Re-encoding/regrouping preserves records across 36 codec pairs; Stage 2 SY01–SY06 now exercise integrated HTTP retry, conflict detection, and a representative cross-codec flow. Full historical candidate-pair and workload coverage remains incomplete. |
 | S09 | PARTIAL | Stage 2 now persists per-record ACK state, recovers it after restart, and safely reclaims fully acknowledged segments. The full historical interruption matrix across blocks and cleanup boundaries remains incomplete. |
 | S10 | PARTIAL | Selected unknown schema, field, dictionary and version cases are tested; the complete compatibility matrix for every candidate is missing. |
-| S11 | NOT RUN | The revised block store is not integrated into the closed-loop fault tests. |
+| S11 | NOT RUN | The original historical S11 scope was not executed. Revised Stage 3 IN01–IN04 integration evidence is separate and does not retroactively promote S11. |
 | S12 | PARTIAL | Historical fixtures and remediation physical evidence are reproducible. The full required v2 methodology and final benchmark remain incomplete. |
 
 Evidence: codec, fixture, frame and block-store tests plus
@@ -27,7 +28,49 @@ Evidence: codec, fixture, frame and block-store tests plus
 for measurement boundaries. PASS requires every authoritative Issue #13
 assertion, not only prototype checks.
 
-## Revised Stage 2 minimal synchronization — PASS; ready for PM review
+## Revised Stage 3 minimal closed-loop integration — PASS; ready for PM review
+
+These are the approved IN01–IN04 integration scenarios and minimal schema
+check. The test-only adapter is in
+`experiments/closed-loop-simulation-poc/stage3_integration_test.go`; it reuses
+the existing simulation, policy, safety guard, actuator, water-balance model,
+`LocalJournal`, and Stage 2 HTTP synchronizer. No simulation or journal
+production code was changed. The sink records 480 normalized soil-water
+observations and an actual delivered-irrigation observation in the P2 lane
+when watering occurs. Sequential synchronization is bounded to 64 records
+and attempted every 120 logical steps. Failures are reported through the
+simulation's existing telemetry-fault path while later control steps continue.
+
+The four scenarios share the checked-in deterministic closed-loop baseline:
+120 logical hours, 480 steps at 15 minutes, same configuration, initial state,
+environmental forcing, policy, and logical timestamps. Each step's control
+record and the control summary are compared exactly with
+`experiments/closed-loop-simulation-poc/results/closed-loop.json`, excluding
+only telemetry status/fault counts. All four scenarios produce one watering
+event, 1.2 L actual delivery, zero safety rejections in the regular policy
+run, zero balance residual, and final VWC `0.37000000000000854`.
+
+Command (run from `experiments/closed-loop-simulation-poc`):
+`go test -count=1 -run '^TestStage3(IN0[1-4].*|MinimalSchemaCompatibility)$' -v .`
+
+| ID / status | Test name | Executed assertions and result |
+|---|---|---|
+| **IN01 — PASS** | `TestStage3IN01NormalOperation` | The existing five-day control trajectory matches baseline. 481 records (480 soil-water observations and one irrigation-depth event) are transmitted in eight bounded grouped-JSON HTTP requests, reconstructed with original identity/content, acknowledged, and reclaimed. |
+| **IN02 — PASS** | `TestStage3IN02BackendOffline` | The real HTTP endpoint is unavailable during four scheduled synchronization attempts (steps 119, 239, 359, 479). All 480 control steps complete and match baseline, including watering and environmental feedback. All 481 records remain locally retained within configured bounds: 169,017 / 67,108,864 logical bytes. |
+| **IN03 — PASS** | `TestStage3IN03StorageFailure` | The real journal's constrained capacity rejects 475 records; each storage rejection is observable, the loss accounting reports 475 rejected and five retained, and the normal 480-step watering trajectory remains identical to baseline. A further 8-step dry probe under continuing journal failure issues overlong commands; all eight are safety-rejected and no actuator execution occurs. |
+| **IN04 — PASS** | `TestStage3IN04Reconnect` | Attempts fail at steps 119 and 239. Connectivity returns before step 359; the resumed Stage 2 synchronizer transmits and acknowledges all 481 retained records in eight successful batch requests. Captured records match locally appended identities/content, acknowledged segments are reclaimed, and control remains baseline-identical. |
+| **Schema compatibility — PASS** | `TestStage3MinimalSchemaCompatibility` | A retained packed-columnar record reopens and decodes with identity and observation unchanged. Valid grouped-JSON content labelled schema version 999 receives HTTP 415, creates no receiver ingestion, and leaves local data unchanged. Existing Stage 1 codec rejection tests cover unsupported stored schema decoding; no migration is claimed. |
+
+Exact output and all regression commands/results are recorded in
+`results/v2/stage3/execution.txt`; machine-readable outcomes are in
+`results/v2/stage3/summary.json`. Synchronization is sequential and uses
+logical simulation time only. This evidence does not establish real-time
+embedded scheduling, concurrent control/network operation, hardware
+power-loss durability, or a production backend. These revised Stage 3 results
+do not change any historical S01–S12 status (including S11 NOT RUN), complete
+Issue #13, or authorize Stage 4.
+
+## Revised Stage 2 minimal synchronization — PASS; accepted for the Stage 3 cycle
 
 These six scenarios are the authoritative acceptance scope for the authorized
 Stage 2 cycle. Tests use the actual `LocalJournal`, local HTTP requests, the
@@ -73,7 +116,9 @@ regressions were not run because their code/contracts were not affected.
 Limitations: the receiver is in-memory and deduplicates only for its lifetime;
 Windows directory synchronization is a no-op; these host tests do not prove
 hardware power-loss durability. Production HTTP/authentication/TLS,
-PostgreSQL, scheduling, and Stages 3–4 remain out of scope.
+PostgreSQL, production scheduling, and Stage 3 were outside the Stage 2
+assignment; revised Stage 3 evidence is reported separately above, and Stage 4
+remains deferred.
 
 ## Stage 1 remediation and targeted completion — J01–J16
 
@@ -125,9 +170,10 @@ The exact run results and environment are recorded in
 `results/v2/stage1/targeted-completion/summary.json`; the assertion-level map
 is `results/v2/stage1/targeted-completion/coverage-matrix.md`. All J01–J16
 scenarios pass at the Stage 1 host-validation level. This does not promote
-authoritative S01–S12 or complete Issue #13. Stage 2 now passes its revised
-SY01–SY06 scope; Stages 3–4 and other authoritative work remain deferred, so
-the overall POC remains incomplete.
+authoritative S01–S12 or complete Issue #13. This historical Stage 1 closeout
+recorded Stages 2–4 as deferred at that time; revised Stage 2 and Stage 3
+evidence is now recorded above. Stage 4 and other authoritative work remain
+deferred, so the overall POC remains incomplete.
 
 ## Historical suite v1
 

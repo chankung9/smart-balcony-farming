@@ -1,6 +1,6 @@
 # Compact telemetry storage and synchronization report
 
-## Suite v2 — Stage 2 ready for PM review; overall POC incomplete
+## Suite v2 — Stage 3 ready for PM review; overall POC incomplete
 
 ### Stage 1 remediation — PARTIAL
 
@@ -96,10 +96,10 @@ establish hardware power-loss durability.
 
 Stage 1 completion does not promote authoritative S01–S12 or complete Issue
 #13. Historical S03, S05, S06, and S07 statuses remain PARTIAL and unchanged.
-Stage 2 is ready for PM review; Stages 3–4 are deferred, so the overall POC
-remains incomplete.
+Stages 1–2 are accepted for this POC cycle, and Stage 3 is ready for PM review.
+Stage 4 remains deferred, so the overall POC remains incomplete.
 
-### Stage 2 minimal synchronization — PASS; ready for PM review
+### Stage 2 minimal synchronization — PASS; accepted for the Stage 3 cycle
 
 The Stage 2 implementation validates the revised HTTP synchronization
 hypothesis using the accepted `LocalJournal`, real local HTTP requests, and
@@ -145,10 +145,59 @@ were not run because their code and contracts were not affected.
 Known limitations: receiver deduplication is process-lifetime only; host
 directory-sync semantics (including the Windows no-op) do not establish
 hardware power-loss durability; authentication, TLS, a production backend,
-background scheduling, fleet management, and Stage 3/4 work remain deferred.
-The experimental acknowledgement marker/reclamation extension does not alter
-the Stage 1 storage format or retention policy. Stage 2 is ready for PM review
-only; Issue #13 remains open and historical S01–S12 statuses are unchanged.
+background scheduling, fleet management, and Stage 4 remain deferred. The
+experimental acknowledgement marker/reclamation extension does not alter the
+Stage 1 storage format or retention policy. Issue #13 remains open and
+historical S01–S12 statuses are unchanged.
+
+### Stage 3 minimal closed-loop integration — PASS; ready for PM review
+
+The integration harness is a test-only adapter in
+`experiments/closed-loop-simulation-poc/stage3_integration_test.go`; the
+existing simulation and its deterministic artifacts were not modified. It
+maps the simulation's normalized soil-water observations to R06 journal
+records and records actual delivered irrigation as a normalized
+`irrigation_depth` observation in the actuator-priority lane. It uses the
+accepted Stage 2 grouped-JSON HTTP synchronization with batches capped at 64
+records. The sink attempts synchronization every 120 logical intervals and
+at the final interval, sequentially on the simulation caller. Storage and
+sync errors flow back through the existing `TelemetrySink`; `RunSimulation`
+records them and continues the autonomous loop. There is no added goroutine,
+wall-clock delay, or production worker.
+
+All integration scenarios use the checked-in five-day closed-loop run:
+120 hours, 480 15-minute steps, same start, initial soil state, forcing,
+policy, and configuration as `results/closed-loop.json`. The test compares
+each step's observation, policy decision/update, command, execution,
+safety result, actual delivery, complete water-balance state, and final
+control summary against that deterministic run. The normal control outcomes
+are 480 completed steps, one 120-second watering event, 1.2 L requested and
+delivered, zero safety rejections, zero water-balance residual, and final VWC
+`0.37000000000000854`.
+
+| Scenario | Test | Result |
+|---|---|---|
+| IN01 Normal Operation | `TestStage3IN01NormalOperation` | PASS; control is baseline-identical; 480 soil observations plus one actual-irrigation event yield 481 records, all acknowledged in 8 bounded HTTP requests. |
+| IN02 Backend Offline | `TestStage3IN02BackendOffline` | PASS; HTTP attempts fail at steps 119, 239, 359, and 479. All 480 control steps still match baseline; 481 records remain retained at 169,017 logical bytes of 67,108,864 configured. |
+| IN03 Storage Failure | `TestStage3IN03StorageFailure` | PASS; the configured journal capacity rejects 475 records, reports each rejection, and retains five; the control trajectory still exactly matches baseline and waters 1.2 L. A dry 8-step storage-failure probe separately confirms all eight overlong commands are rejected by the safety guard with zero actuator executions. |
+| IN04 Reconnect | `TestStage3IN04Reconnect` | PASS; requests fail at steps 119 and 239, receiver availability returns before step 359, and the journal then synchronizes all 481 original identities/content in eight successful batch requests. Control remains baseline-identical. |
+
+For schema compatibility, `TestStage3MinimalSchemaCompatibility` reopens
+and decodes a stored record without changing its identity or observation,
+then submits valid grouped-JSON data labelled schema version 999. The receiver
+returns HTTP 415, accepts zero records, and leaves the retained identity
+unchanged. Existing Stage 1 codec compatibility tests remain the authority for
+unsupported on-disk schema decoding; this is not schema migration or registry
+coverage.
+
+Exact test and regression commands/results are in
+`results/v2/stage3/execution.txt`; the concise results and control comparison
+are in `results/v2/stage3/summary.json`. These tests establish logical
+simulation independence only. They do not establish real-time embedded
+scheduling, concurrent control/network operation, hardware safety, or physical
+power-loss behavior. Stage 4, production backend/security, durable server-side
+deduplication, and hardware integration remain deferred. Historical S01–S12
+statuses, including S11 NOT RUN, remain unchanged; Issue #13 is not complete.
 
 #### Reproduction and regression checks
 

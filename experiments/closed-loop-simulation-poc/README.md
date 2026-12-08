@@ -24,9 +24,10 @@ Get-FileHash results\baseline.json,results\closed-loop.json,results\comparison.j
 `go run .` reads `experiment.json`, `policy.json`, and `policy-v2.json`, then
 regenerates the three JSON files in `results\`. Re-run it and compare hashes to
 verify repeatability. No wall-clock time, sleep, network, external service,
-hardware, Python runtime, or third-party Go module is required. The module
-imports the in-repository container water-balance model through a local
-`replace`; keep that sibling POC in the repository checkout.
+hardware, or Python runtime is required for the standalone
+runner. The package's Stage 3 integration tests use local `httptest` HTTP and
+the compact telemetry module with its declared codec dependencies. Go modules
+are replaced from this repository checkout; keep the sibling POCs available.
 
 The default simulation is 120 logical hours with 480 fixed 15-minute intervals.
 Its start time is simulation input; timestamps in the result are logical
@@ -68,6 +69,29 @@ guard enforces valid soil-water observations, maximum pump duration, maximum
 daily delivered volume, minimum cooldown, and a per-interval action-duration
 limit. Its daily accounting follows 24-hour logical simulation days and splits
 delivered water at a logical day boundary when necessary.
+
+## Stage 3 compact-telemetry integration
+
+The test-only adapter in `stage3_integration_test.go` maps the existing
+soil-water observation into the compact telemetry contract and records actual
+delivered irrigation as `irrigation_depth` (`mm`). It uses the R06
+`LocalJournal` and the existing Stage 2 bounded HTTP synchronizer. Synchronizing
+every 120 logical steps is sequential on the simulation caller; network or
+journal errors are surfaced through the existing telemetry sink and do not
+stop later control steps. The IN01–IN04 tests compare per-step control state
+and environmental trajectory to `results\closed-loop.json`. They establish
+logical simulation independence only, not real-time scheduling or concurrent
+embedded execution.
+
+Run the integration and schema compatibility checks with:
+
+```powershell
+go test -count=1 -run '^TestStage3(IN0[1-4].*|MinimalSchemaCompatibility)$' -v .
+```
+
+Reproducible Stage 3 details and results are stored in the adjacent compact
+telemetry POC at
+`..\compact-telemetry-poc\results\v2\stage3\`.
 
 ## Results
 

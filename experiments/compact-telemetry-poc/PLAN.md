@@ -22,11 +22,13 @@ because journal behavior did not change. Current test evidence and J01–J16
 status are recorded in `REPORT.md`, `ACCEPTANCE.md`, and
 `results/v2/stage1/targeted-completion/`. The evidence does not establish
 hardware power-loss safety or flash endurance. Stage 2 now implements and
-passes the revised minimal HTTP synchronization scenarios SY01–SY06; the
-evidence and exact regression results are under `results/v2/stage2/`. Stages
-3–4, schema lifecycle, and final benchmarking remain deferred.
+passes the revised minimal HTTP synchronization scenarios SY01–SY06; Stage 3
+closed-loop integration and schema compatibility also pass their revised
+scenarios. Evidence and exact results are under `results/v2/stage2/` and
+`results/v2/stage3/`. Stage 4, schema lifecycle, and final benchmarking remain
+deferred.
 
-## Revised Stage 2 — minimal synchronization, ready for PM review
+## Revised Stage 2 — minimal synchronization, accepted for the Stage 3 cycle
 
 The Stage 2 flow reuses `LocalJournal`, stable record identities, the existing
 wire codecs, and the test-only in-memory HTTP receiver. It flushes and selects
@@ -51,12 +53,40 @@ The representative pairing is local `PackedColumnarCodec{Delta:true}` with
 `grouped-json` network batches. The receiver deduplicates identity/content
 within its process lifetime only. See `ACCEPTANCE.md` and the machine-readable
 `results/v2/stage2/summary.json` for assertions, regression results, and
-limitations. This Stage 2 result neither completes Issue #13 nor selects a
-production format.
+limitations. The accepted Stage 2 result neither completes Issue #13 nor
+selects a production format.
 
 See [FORMAT_V2.md](./FORMAT_V2.md) for the formats and sync boundaries and
 [ACCEPTANCE.md](./ACCEPTANCE.md) for revised scenario status. Suite v1
 implementation and artifacts below are historical controls.
+
+## Revised Stage 3 — minimal closed-loop integration, ready for PM review
+
+The adjacent `closed-loop-simulation-poc/stage3_integration_test.go` supplies
+the integration boundary without changing the existing simulation, policy,
+safety guard, actuator, or water-balance implementation. Its telemetry sink
+maps each existing soil-water observation into the accepted observation
+contract and records actual delivered irrigation as `irrigation_depth` (`mm`)
+in the P2 actuator lane. It uses the R06 local journal and the existing
+Stage 2 `SynchronizeLocalJournal` HTTP path with grouped JSON; batches are
+bounded to 64 records and synchronization attempts occur sequentially every
+120 logical intervals. A failed append or sync is returned through the
+simulation's existing telemetry sink, recorded as a telemetry fault, and does
+not stop subsequent control steps.
+
+| Scenario | Test | Result |
+|---|---|---|
+| IN01 Normal Operation | `TestStage3IN01NormalOperation` | PASS; 480 steps match the checked-in closed-loop baseline; one watering event delivers 1.2 L; 481 telemetry records synchronize and are acknowledged. |
+| IN02 Backend Offline | `TestStage3IN02BackendOffline` | PASS; four bounded sync failures occur during the run, all 480 control steps still match baseline, and 481 records remain within journal limits. |
+| IN03 Storage Failure | `TestStage3IN03StorageFailure` | PASS; actual journal capacity rejects are surfaced, the 480-step watering trajectory remains baseline-identical, and an overlong command is rejected by safety during further storage failures. |
+| IN04 Reconnect | `TestStage3IN04Reconnect` | PASS; two offline sync failures are followed by deterministic reconnection; all 481 original identities/content are accepted in eight successful batch requests and reclaimed, with baseline-identical control. |
+| Minimal schema compatibility | `TestStage3MinimalSchemaCompatibility` | PASS; a retained packed-columnar record decodes unchanged; the HTTP receiver rejects schema version 999 with 415 and accepts no data. |
+
+This is a sequential logical-time integration demonstration, not a real-time
+scheduling guarantee. See `ACCEPTANCE.md` and `REPORT.md`, and reproduce with
+the command recorded in `results/v2/stage3/execution.txt`. Detailed retry,
+duplicate-ingestion, partial-ACK, and restart semantics continue to rely on
+the accepted Stage 2 SY01–SY06 evidence.
 
 ## Historical suite v1
 

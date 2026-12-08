@@ -53,6 +53,24 @@ and `Step` API continue to work through a compatibility wrapper.
 - Review the complete branch diff and verify only this POC, its shared model
   extraction, and directly related architecture documentation changed.
 
+## Stage 3 compact-telemetry integration evidence
+
+The test-only adapter in `stage3_integration_test.go` connects the existing
+simulation telemetry callback to the accepted `LocalJournal` and
+`SynchronizeLocalJournal`; the standalone runner, policy, safety guard,
+actuator, and model are unchanged. IN01–IN04 use the five-day 15-minute
+closed-loop setup and compare each control step and water-balance state
+against the checked-in closed-loop result. They exercise normal HTTP sync,
+four bounded offline sync failures while the loop continues, actual journal
+capacity rejection while control and safety continue, and recovery of retained
+identities after connectivity returns. A separate minimal compatibility check
+decodes a retained record and verifies an unsupported HTTP schema is rejected.
+
+The tests use deterministic logical checkpoints and sequential requests.
+Their evidence does not establish real-time or concurrent embedded scheduling.
+Exact results are recorded in
+`../compact-telemetry-poc/results/v2/stage3/`.
+
 ## Out of scope
 
 Physical sensors or actuators, ESP32 firmware, network protocols, gateways,
