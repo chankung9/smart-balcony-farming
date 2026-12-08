@@ -304,6 +304,7 @@ func OpenLocalJournal(dir string, codec Codec, limits LocalJournalLimits) (*Loca
 		if err != nil {
 			return fail(fmt.Errorf("open %s journal lane: %w", priority, err))
 		}
+		store.faultHook = journal.injectFault
 		journal.stores[priority] = store
 		journal.buffers[priority] = &journalBuffer{}
 	}
@@ -391,7 +392,11 @@ func (j *LocalJournal) UpdateProtectedReferences(policyRef, configurationRef str
 	state := j.protected.State()
 	state.ActivePolicyRef = policyRef
 	state.ActiveConfigurationRef = configurationRef
-	return j.protected.Update(state)
+	if err := j.protected.Update(state); err != nil {
+		j.failed = true
+		return fmt.Errorf("persist protected policy and configuration references: %w", err)
+	}
+	return nil
 }
 
 func (j *LocalJournal) Append(observation Observation, priority RetentionPriority) (LocalAppendResult, error) {
@@ -1658,6 +1663,18 @@ func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateSt
 	if statErr != nil && !created {
 		return nil, "", fmt.Errorf("inspect protected-state path: %w", statErr)
 	}
+	if created {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return nil, "", fmt.Errorf("inspect journal directory before protected-state initialization: %w", err)
+		}
+		for _, entry := range entries {
+			if entry.Name() == "loss-ledger.ctj" || entry.Name() == "loss-summary.bin" ||
+				(strings.HasPrefix(entry.Name(), "telemetry-") && entry.IsDir()) {
+				return nil, "", fmt.Errorf("protected state is missing from a non-empty journal directory; refusing to regenerate device identity")
+			}
+		}
+	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, "", fmt.Errorf("open protected state: %w", err)
@@ -1763,7 +1780,7 @@ func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateSt
 	other := 1 - chosen
 	if !slots[other].valid && !slots[other].blank {
 		fault = "one protected-state slot was torn or corrupted; newest valid identity slot retained"
-		sequence, deviceID, ok := protectedSlotHighWater(slots[other].raw)
+		sequence, generation, deviceID, ok := protectedSlotHighWater(slots[other].raw)
 		if !ok {
 			_ = file.Close()
 			return nil, "", fmt.Errorf("invalid protected-state slot does not preserve a readable sequence boundary; refusing fallback")
@@ -1771,6 +1788,12 @@ func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateSt
 		if deviceID != store.state.DeviceID {
 			_ = file.Close()
 			return nil, "", fmt.Errorf("invalid protected-state slot contains a conflicting device identity")
+		}
+		if generation >= store.generation ||
+			store.generation-generation != 1 ||
+			(generation-1)%2 != uint64(other) {
+			_ = file.Close()
+			return nil, "", fmt.Errorf("invalid protected-state slot has an inconsistent generation; refusing fallback")
 		}
 		if sequence > store.state.NextSequence {
 			_ = file.Close()
@@ -1780,13 +1803,22 @@ func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateSt
 	return store, fault, nil
 }
 
-func protectedSlotHighWater(raw []byte) (uint64, string, bool) {
+func protectedSlotHighWater(raw []byte) (uint64, uint64, string, bool) {
 	if len(raw) < protectedStateHeader || string(raw[:4]) != protectedStateMagic {
-		return 0, "", false
+		return 0, 0, "", false
 	}
+	generation := binary.LittleEndian.Uint64(raw[4:12])
+	sequence := binary.LittleEndian.Uint64(raw[12:20])
 	var device [16]byte
 	copy(device[:], raw[20:36])
-	return binary.LittleEndian.Uint64(raw[12:20]), formatUUID(device), true
+	deviceID := formatUUID(device)
+	if generation == 0 || sequence == 0 {
+		return 0, 0, "", false
+	}
+	if _, err := uuidBytes(deviceID); err != nil {
+		return 0, 0, "", false
+	}
+	return sequence, generation, deviceID, true
 }
 
 func decodeProtectedSlot(raw []byte) (ProtectedState, uint64, bool, error) {
@@ -1933,12 +1965,12 @@ func (s *protectedStateStore) writeSlot(slot int, generation uint64, state Prote
 	return nil
 }
 
-func writeAtFull(file *os.File, data []byte, offset int64) error {
+func writeAtFull(file io.WriterAt, data []byte, offset int64) error {
 	_, _, err := writeAtFullCount(file, data, offset)
 	return err
 }
 
-func writeAtFullCount(file *os.File, data []byte, offset int64) (int64, uint64, error) {
+func writeAtFullCount(file io.WriterAt, data []byte, offset int64) (int64, uint64, error) {
 	var bytesWritten int64
 	var writeOps uint64
 	for len(data) > 0 {

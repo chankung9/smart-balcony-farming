@@ -72,6 +72,7 @@ type BlockStore struct {
 	codecIDBytesWritten int64
 	failed              bool
 	closed              bool
+	faultHook           func(string) error
 }
 
 func OpenBlockStore(dir string, codec Codec, limits BlockStoreLimits) (*BlockStore, error) {
@@ -216,6 +217,10 @@ func (s *BlockStore) AppendBlock(metadata Metadata, records []Record) error {
 			return fmt.Errorf("block store segment identifier exhausted")
 		}
 		path := filepath.Join(s.dir, blockSegmentName(s.nextSegment))
+		if err := s.injectFault("before-segment-create"); err != nil {
+			s.failed = true
+			return fmt.Errorf("create block segment: %w", err)
+		}
 		s.file, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			s.failed = true
@@ -287,6 +292,10 @@ func (s *BlockStore) Sync() error {
 		}
 	}
 	if s.dirSyncPending {
+		if err := s.injectFault("before-segment-directory-sync"); err != nil {
+			s.failed = true
+			return fmt.Errorf("synchronize block segment directory entry: %w", err)
+		}
 		if err := syncDirectory(s.dir); err != nil {
 			s.failed = true
 			return fmt.Errorf("synchronize block segment directory entry: %w", err)
@@ -385,6 +394,10 @@ func (s *BlockStore) RemoveSegment(path string) error {
 			return err
 		}
 	}
+	if err := s.injectFault("before-segment-remove"); err != nil {
+		s.failed = true
+		return fmt.Errorf("remove block segment: %w", err)
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return fmt.Errorf("stat segment before removal: %w", err)
@@ -422,7 +435,18 @@ func (s *BlockStore) RemoveSegment(path string) error {
 		s.failed = true
 		return fmt.Errorf("block store byte accounting mismatch after removal")
 	}
+	if err := s.injectFault("after-segment-remove-before-directory-sync"); err != nil {
+		s.failed = true
+		return fmt.Errorf("synchronize block segment removal: %w", err)
+	}
 	return syncDirectory(filepath.Dir(path))
+}
+
+func (s *BlockStore) injectFault(point string) error {
+	if s.faultHook != nil {
+		return s.faultHook(point)
+	}
+	return nil
 }
 
 func (s *BlockStore) containsPath(path string) bool {

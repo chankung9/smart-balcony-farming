@@ -6,9 +6,10 @@ The revised experiment is **BLOCKED**, not ready for PM review. R01–R06
 codecs and historical physical measurements are available. Stage 1 remediation
 adds bounded high-watermark recovery, compacted loss summaries, explicit
 steady/transient storage budgets, protected-state isolation, and deterministic
-write/synchronization fault injection. Targeted capacity-pressure evidence is
-available, but the complete J01–J16 matrix and some filesystem failure
-boundaries remain partial. Acknowledgement/retry integration and schema
+write/synchronization fault injection. Stage 1 validation closure now passes
+J01 protected-state recovery and adds targeted write, quarantine, retention,
+and process-termination evidence. J03, J05, J09, J12, J13 and J14 remain
+partial, so the complete J01–J16 matrix is not closed. Acknowledgement/retry integration and schema
 lifecycle remain deferred. This prototype must not replace a production
 journal in an autonomous node.
 See [FORMAT_V2.md](./FORMAT_V2.md), [REPORT.md](./REPORT.md) and

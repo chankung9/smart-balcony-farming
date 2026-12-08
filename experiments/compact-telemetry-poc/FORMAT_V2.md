@@ -81,6 +81,16 @@ unreadable protected slot means the previous identity or allocation boundary
 cannot be established, open fails closed rather than generating a new identity
 or falling back to an unsafe sequence.
 
+First-time initialization is allowed only when `protected-state.bin` is absent
+and no existing loss ledger, loss summary, or telemetry lane indicates an
+initialized journal. Missing state in an initialized journal fails closed.
+When one slot is invalid, recovery accepts the remaining valid slot only when
+the invalid slot's readable generation proves it is the immediately older
+slot, its device identity matches, and its readable sequence watermark is not
+newer. Invalid newest or inconsistent generation state fails closed. An
+indeterminate protected-reference update also requires restart recovery before
+the journal can accept more operations.
+
 Recovery does not allocate or scan a bitmap proportional to the lifetime
 sequence watermark. It reconciles the bounded set of protected pending
 identities against retained block identities and bounded loss evidence. Known

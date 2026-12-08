@@ -59,6 +59,53 @@ The full J01–J16 results, test names, assertions and limitations are in
 `ACCEPTANCE.md`. Overall suite v2 remains **BLOCKED**; S03, S05, S06 and S07
 remain PARTIAL and Issue #13 is not declared complete.
 
+### Stage 1 validation closure — partial
+
+The targeted closure added and ran protected-state recovery cases for missing
+or empty state, two invalid slots, conflicting identities, generation gaps,
+zero sequence watermarks, corrupt newest/older slots, and interrupted policy
+and configuration reference updates. A reproduced missing-state identity
+regeneration defect and unsafe fallback from a corrupt newest slot were fixed
+by failing closed when journal artifacts show prior initialization or when
+the invalid slot cannot be proven older. Failed protected-reference updates
+now require restart recovery.
+
+Additional fault tests cover incomplete writes, an injected
+ENOSPC-equivalent segment-creation failure followed by recovery, successful
+malformed-filename quarantine and continued operation, retention removal
+failures before removal and before directory synchronization, and one actual
+child-process termination after block sync but before protected completion.
+The directory-sync fault is simulated at the control-flow seam; this Windows
+environment does not perform directory synchronization. No shared disk was
+filled. The new status and exact test names are in `ACCEPTANCE.md`; a compact
+machine-readable run summary is
+`results/v2/stage1/validation-closure/summary.json`.
+
+J01 now passes its protected-state recovery matrix. J03, J05, J09, J12, J13
+and J14 remain PARTIAL: the required subprocess boundary matrix, full storage
+failure matrix, and several segment corruption variants are not complete.
+The closure is therefore **BLOCKED**, not ready for Stage 1 review. The
+race-detector command was attempted and could not run: `go test -race
+-count=1 -run '^TestLocalJournal' .` reported `-race requires cgo`,
+`go env CGO_ENABLED` returned `0`, and GCC was unavailable. No compiler was
+installed and no global toolchain settings were changed.
+
+The exact regression commands returned PASS:
+
+| Exact command | Directory | Result |
+|---|---|---|
+| `go test -count=1 ./...` | `experiments/compact-telemetry-poc` | PASS |
+| `go vet ./...` | `experiments/compact-telemetry-poc` | PASS |
+| `go test -count=1 -run '^TestLocalJournal' -v .` | `experiments/compact-telemetry-poc` | PASS; both opt-in physical tests skipped because their evidence variables were unset |
+| `go test -count=1 ./...` and `go vet ./...` | `experiments/closed-loop-simulation-poc` | PASS |
+| `go test -count=1 ./...` and `go vet ./...` | `experiments/container-water-balance-poc` | PASS |
+| `go test -count=1 ./...` and `go vet ./...` | `experiments/virtual-device-poc` | PASS |
+
+These are host-level Go results only. Python adapter/protobuf interoperability
+tests were not rerun because the journal-only changes did not affect those
+adapters or wire codecs. The earlier physical-retention measurements remain
+unchanged and were not rerun.
+
 #### Reproduction and regression checks
 
 Physical retention reproduction from `experiments/compact-telemetry-poc`
