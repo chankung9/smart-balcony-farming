@@ -1,0 +1,26 @@
+{
+  "suite": "v2-segment-framing-experiment",
+  "go_version": "go1.27.1",
+  "os": "windows",
+  "architecture": "amd64",
+  "method": "256 records per block; 32 blocks per segment; sync each segment; bounded streaming; schema embedded in columnar encoded payloads; logical and allocated file bytes exclude directory and filesystem metadata, protected state, acknowledgements and losses; no retention or restart durability guarantee",
+  "limits": "536870912 logical file bytes, 512 segments, sampled Go heap \u003c= 268435456 bytes, 5 minutes per candidate; large runs check 10 GiB free-space reserve; isolated test temporary directories",
+  "results": [
+    {
+      "candidate": "v2-columnar-delta",
+      "dataset": "B06-365d-1m-irregular",
+      "canonical_sha256": "f2aa7ba7b072bb7550fd9a68b7e09f2083bae0ef1f6a05c3ecbfe668cc282a26",
+      "observations": 2628000,
+      "recovered": 2628000,
+      "blocks": 10266,
+      "segment_files": 321,
+      "payload_bytes": 153826854,
+      "frame_bytes": 123192,
+      "logical_file_bytes": 153950046,
+      "allocated_file_bytes": 155049984,
+      "sampled_peak_heap_alloc_bytes": 4040224,
+      "append_wall_seconds": 7.9274815,
+      "recovery_wall_seconds": 10.4614542
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+Stage 3 Minimal Closed-loop Integration — execution evidence
+
+Acceptance command
+------------------
+Directory: experiments/closed-loop-simulation-poc
+Command: go test -count=1 -run '^TestStage3(IN0[1-4].*|MinimalSchemaCompatibility)$' -v .
+Result: PASS (exit status 0)
+Package output: ok closed-loop-simulation-poc 34.909s
+
+Test results:
+  TestStage3IN01NormalOperation — PASS
+    480 steps match baseline; one watering event delivered 1.200 L;
+    481 records synchronized in 8 requests and acknowledged.
+  TestStage3IN02BackendOffline — PASS
+    Sync failed at steps 119, 239, 359, and 479; all 480 control steps
+    match baseline; 481 records retained at 169017 / 67108864 logical bytes.
+  TestStage3IN03StorageFailure — PASS
+    475 capacity rejections were reported; 5 records retained at
+    274666 / 4335616 logical bytes; control matches baseline. Safety probe:
+    8 overlong commands rejected, 0 executions.
+  TestStage3IN04Reconnect — PASS
+    Offline failures at steps 119 and 239; all 481 identities/content
+    synchronized and acknowledged in 8 successful batch requests after
+    connectivity returned.
+  TestStage3MinimalSchemaCompatibility — PASS
+    Retained packed-columnar record decoded unchanged; unsupported schema
+    received HTTP 415; receiver accepted 0 records.
+
+Deterministic control reference
+-------------------------------
+Reference: experiments/closed-loop-simulation-poc/results/closed-loop.json
+Grid: 120 logical hours; 480 intervals; 15 minutes per interval.
+Configuration, start, environmental forcing, policy, timestamps, every
+per-step control record, water-balance fields, and control summary matched.
+
+Reference/integrated control outcomes:
+  Completed logical steps: 480
+  Watering events: 1
+  Requested / actual delivered water: 1.200 L / 1.200 L
+  Safety rejections: 0
+  Maximum absolute balance residual: 0 L
+  Final soil water content: 0.37000000000000854
+
+Required Go regression commands
+-------------------------------
+All commands ran with exit status 0.
+
+Directory: experiments/compact-telemetry-poc
+  go test -count=1 ./... — PASS (compact-telemetry-poc 15.909s)
+  go vet ./... — PASS
+
+Directory: experiments/closed-loop-simulation-poc
+  go test -count=1 ./... — PASS (closed-loop-simulation-poc 33.543s)
+  go vet ./... — PASS
+
+Directory: experiments/container-water-balance-poc
+  go test -count=1 ./... — PASS (container-water-balance-poc 0.811s)
+  go vet ./... — PASS
+
+Directory: experiments/virtual-device-poc
+  go test -count=1 ./... — PASS (virtual-device-poc 0.814s)
+  go vet ./... — PASS
+
+Not run:
+  Python/protobuf interoperability tests were unaffected by this Go-only
+  integration.
+  Historical S01-S12 benchmark matrices and physical workloads were not rerun.
+
+Limitations:
+  Synchronization is sequential and coordinated on logical simulation steps.
+  This does not establish real-time or concurrent embedded scheduling,
+  production backend behavior, hardware safety, or hardware power-loss
+  durability. Stage 4 and production/hardware work remain deferred.

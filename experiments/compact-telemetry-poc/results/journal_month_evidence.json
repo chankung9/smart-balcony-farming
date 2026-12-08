@@ -1,0 +1,19 @@
+{
+  "allocated_file_bytes_before_restart": 18650288,
+  "allocation_boundary": "Windows file allocation size for 43201 files; excludes directory/MFT metadata and other filesystem overhead",
+  "capacity_bytes": 33554432,
+  "dataset": "B02-30d-5m-regular",
+  "device_and_record_continuity_verified": true,
+  "enqueue_records_per_second": 551.1077418697065,
+  "enqueue_wall_nanoseconds": 78387576000,
+  "journal_content_bytes_before_restart": 18504559,
+  "logical_file_bytes_before_restart": 18504633,
+  "next_sequence_after_restart": 43201,
+  "observations_enqueued": 43200,
+  "record_limit": 43200,
+  "recovery_wall_nanoseconds": 3275905900,
+  "reported_losses": 0,
+  "retained_after_restart": 43200,
+  "retained_before_restart": 43200,
+  "segment_files_before_restart": 43200
+}

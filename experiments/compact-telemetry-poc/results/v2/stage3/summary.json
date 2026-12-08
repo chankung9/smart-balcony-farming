@@ -1,0 +1,134 @@
+{
+  "stage": "Stage 3 — Minimal Closed-loop Integration",
+  "status": "STAGE_3_READY_FOR_PM_REVIEW",
+  "repository": "chankung9/smart-balcony-farming",
+  "branch": "feature/compact-telemetry-poc",
+  "starting_commit": "2947f878f0a7e0dea9857d4978b3685c769b7315",
+  "acceptance_command": {
+    "directory": "experiments/closed-loop-simulation-poc",
+    "command": "go test -count=1 -run '^TestStage3(IN0[1-4].*|MinimalSchemaCompatibility)$' -v .",
+    "result": "PASS",
+    "exit_code": 0,
+    "package_duration": "34.909s"
+  },
+  "integration": {
+    "harness": "experiments/closed-loop-simulation-poc/stage3_integration_test.go",
+    "modified_existing_simulation_code": false,
+    "local_storage_codec": "PackedColumnarCodec{Delta:true}",
+    "wire_codec": "grouped-json",
+    "sync_batch_limit_records": 64,
+    "sync_checkpoint_interval_logical_steps": 120,
+    "coordination": "Sequential on the logical simulation caller; no background worker."
+  },
+  "deterministic_control_reference": {
+    "path": "experiments/closed-loop-simulation-poc/results/closed-loop.json",
+    "duration_hours": 120,
+    "step_minutes": 15,
+    "completed_steps": 480,
+    "watering_events": 1,
+    "requested_water_l": 1.2,
+    "actual_delivered_water_l": 1.2,
+    "safety_rejections": 0,
+    "maximum_absolute_balance_residual_l": 0,
+    "final_soil_water_content": 0.37000000000000854,
+    "comparison": "Configuration, inputs, logical timestamps, per-step control decisions, commands, executions, safety, actual water delivery, full water balance, and control summary match exactly."
+  },
+  "acceptance": [
+    {
+      "id": "IN01",
+      "test": "TestStage3IN01NormalOperation",
+      "status": "PASS",
+      "result": "Baseline-identical five-day closed-loop control; 480 soil observations and one actual-irrigation event were synchronized and acknowledged in 8 bounded HTTP requests."
+    },
+    {
+      "id": "IN02",
+      "test": "TestStage3IN02BackendOffline",
+      "status": "PASS",
+      "result": "HTTP synchronization failed at logical steps 119, 239, 359, and 479 while all 480 control steps continued and matched baseline. 481 records remained retained within limits at 169017 / 67108864 logical bytes."
+    },
+    {
+      "id": "IN03",
+      "test": "TestStage3IN03StorageFailure",
+      "status": "PASS",
+      "result": "Actual journal capacity rejection surfaced for 475 records; 5 were retained at 274666 / 4335616 logical bytes. The main watering trajectory matched baseline and delivered 1.2 L. An additional 8-step dry probe under continuing storage failure had all 8 overlong commands rejected by safety and 0 actuator executions."
+    },
+    {
+      "id": "IN04",
+      "test": "TestStage3IN04Reconnect",
+      "status": "PASS",
+      "result": "Offline attempts failed at steps 119 and 239; connectivity returned before step 359. All 481 original identities and contents were accepted and acknowledged in 8 successful batch requests, and acknowledged segments were reclaimed. Control matched baseline."
+    }
+  ],
+  "schema_compatibility": {
+    "test": "TestStage3MinimalSchemaCompatibility",
+    "status": "PASS",
+    "retained_record": "Decoded after local journal storage with the original identity and observation unchanged.",
+    "unsupported_schema": "HTTP 415 for schema version 999; receiver accepted 0 records; retained local identity remained unchanged.",
+    "historical_codec_rejection_evidence_reused": true
+  },
+  "regressions": [
+    {
+      "directory": "experiments/compact-telemetry-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0,
+      "package_duration": "15.909s"
+    },
+    {
+      "directory": "experiments/compact-telemetry-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/closed-loop-simulation-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0,
+      "package_duration": "33.543s"
+    },
+    {
+      "directory": "experiments/closed-loop-simulation-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/container-water-balance-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0,
+      "package_duration": "0.811s"
+    },
+    {
+      "directory": "experiments/container-water-balance-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/virtual-device-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0,
+      "package_duration": "0.814s"
+    },
+    {
+      "directory": "experiments/virtual-device-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    }
+  ],
+  "not_run": [
+    "Python/protobuf interoperability tests were unaffected by the Go-only integration.",
+    "Historical S01-S12 benchmark matrices and physical workloads were not rerun."
+  ],
+  "limitations": [
+    "The harness is sequential and coordinated on logical simulation time; it does not establish real-time or concurrent embedded scheduling guarantees.",
+    "The HTTP receiver is a test-only in-memory receiver; production backend behavior and durable server-side deduplication are not tested.",
+    "Host tests do not establish hardware safety, hardware integration, or power-loss durability.",
+    "Stage 4, production backend/security, and hardware work remain deferred.",
+    "Historical S01-S12 statuses are unchanged; Issue #13 is not declared complete."
+  ]
+}

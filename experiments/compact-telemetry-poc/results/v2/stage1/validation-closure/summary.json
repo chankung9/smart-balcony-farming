@@ -1,0 +1,96 @@
+{
+  "assignment": "Issue #13 Stage 1 Validation Closure",
+  "startingCommit": "5905f4803e41ab2773ae5519a6996d72b51fa330",
+  "result": "STAGE_1_BLOCKED",
+  "scenarioStatus": {
+    "J01": "PASS",
+    "J02": "PASS",
+    "J03": "PARTIAL",
+    "J04": "PASS",
+    "J05": "PARTIAL",
+    "J06": "PASS",
+    "J07": "PASS",
+    "J08": "PASS",
+    "J09": "PARTIAL",
+    "J10": "PASS",
+    "J11": "PASS",
+    "J12": "PARTIAL",
+    "J13": "PARTIAL",
+    "J14": "PARTIAL",
+    "J15": "PASS",
+    "J16": "PASS"
+  },
+  "newTests": [
+    "TestLocalJournalProtectedStateValidationClosure",
+    "TestLocalJournalProtectedReferenceUpdateRecovery",
+    "TestLocalJournalIncompleteWriteHelpersFailExplicitly",
+    "TestLocalJournalSegmentCreationStorageFailureRecovers",
+    "TestLocalJournalQuarantinesMalformedSegmentAndContinues",
+    "TestLocalJournalRetentionRemovalFaultRecovery",
+    "TestLocalJournalAbruptTerminationAfterBlockSync"
+  ],
+  "commands": [
+    {
+      "command": "go test -count=1 ./...",
+      "directory": "experiments/compact-telemetry-poc",
+      "result": "PASS"
+    },
+    {
+      "command": "go vet ./...",
+      "directory": "experiments/compact-telemetry-poc",
+      "result": "PASS"
+    },
+    {
+      "command": "go test -count=1 -run '^TestLocalJournal' -v .",
+      "directory": "experiments/compact-telemetry-poc",
+      "result": "PASS; opt-in physical tests skipped without evidence variables"
+    },
+    {
+      "command": "go test -count=1 ./...",
+      "directory": "experiments/closed-loop-simulation-poc",
+      "result": "PASS"
+    },
+    {
+      "command": "go vet ./...",
+      "directory": "experiments/closed-loop-simulation-poc",
+      "result": "PASS"
+    },
+    {
+      "command": "go test -count=1 ./...",
+      "directory": "experiments/container-water-balance-poc",
+      "result": "PASS"
+    },
+    {
+      "command": "go vet ./...",
+      "directory": "experiments/container-water-balance-poc",
+      "result": "PASS"
+    },
+    {
+      "command": "go test -count=1 ./...",
+      "directory": "experiments/virtual-device-poc",
+      "result": "PASS"
+    },
+    {
+      "command": "go vet ./...",
+      "directory": "experiments/virtual-device-poc",
+      "result": "PASS"
+    }
+  ],
+  "raceDetector": {
+    "status": "BLOCKED BY ENVIRONMENT",
+    "command": "go test -race -count=1 -run '^TestLocalJournal' .",
+    "result": "Go reported '-race requires cgo'; go env CGO_ENABLED returned 0; gcc was unavailable."
+  },
+  "remainingGaps": [
+    "J03: not every allocation and recovery persistence boundary has deterministic and subprocess coverage.",
+    "J05/J13: no actual filesystem-full experiment; protected-state, ledger, and transient-retention ENOSPC-equivalent boundaries are incomplete.",
+    "J09: actual interruption during removal and every intent/completion persistence boundary are not covered; Windows directory sync is unsupported.",
+    "J12: successful quarantine recovery is demonstrated for malformed filenames, but not every required frame, payload, codec, and schema corruption variant.",
+    "J14: abrupt child termination is demonstrated after buffered allocation and after block sync; pre-sync, retention, and loss-compaction boundaries remain untested."
+  ],
+  "limitations": [
+    "Child-process termination is not hardware power-loss testing.",
+    "The earlier physical retention matrix was preserved and not rerun.",
+    "No shared host disk was intentionally filled."
+  ]
+}

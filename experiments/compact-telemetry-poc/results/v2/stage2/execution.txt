@@ -1,0 +1,45 @@
+Stage 2 Minimal Synchronization POC — execution evidence
+
+Acceptance command
+------------------
+Directory: experiments/compact-telemetry-poc
+Command: go test -count=1 -run '^TestSyncLocalJournalSY0[1-6]' -v .
+Result: PASS (exit status 0)
+Package output: ok compact-telemetry-poc 0.583s
+
+Test results:
+  TestSyncLocalJournalSY01NormalUploadAndCrossCodec — PASS
+  TestSyncLocalJournalSY02OfflineAccumulation — PASS
+  TestSyncLocalJournalSY03Reconnect — PASS
+  TestSyncLocalJournalSY04LostAckRetryAndContentConflict — PASS
+  TestSyncLocalJournalSY05PartialAcknowledgementReclamation — PASS
+    shared_segment_preserves_unacknowledged_member — PASS
+  TestSyncLocalJournalSY06RestartRecovery — PASS
+
+Required Go regression commands
+-------------------------------
+All commands ran with exit status 0.
+
+Directory: experiments/compact-telemetry-poc
+  go test -count=1 ./... — PASS
+  go vet ./... — PASS
+
+Directory: experiments/closed-loop-simulation-poc
+  go test -count=1 ./... — PASS
+  go vet ./... — PASS
+
+Directory: experiments/container-water-balance-poc
+  go test -count=1 ./... — PASS
+  go vet ./... — PASS
+
+Directory: experiments/virtual-device-poc
+  go test -count=1 ./... — PASS
+  go vet ./... — PASS
+
+Not run:
+  Python and protobuf interoperability regressions were not affected by the
+  changed Go synchronization code.
+  Race detection was not required for this Stage 2 assignment; the previously
+  documented Windows CGO/GCC limitation was not addressed.
+  Historical physical benchmark workloads were not rerun, as required by the
+  rebaselined Stage 2 scope.

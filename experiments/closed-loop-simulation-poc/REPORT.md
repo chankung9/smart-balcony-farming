@@ -15,9 +15,10 @@ bucket model; it does not establish sensor, plant, or hardware accuracy.
 - Feature branch: `feature/closed-loop-simulation-poc`
 - Experiment: this directory; generated runs are under `results\`.
 - Go runtime used: Go 1.27.1, Windows amd64. The module declares Go 1.22.
-- Runtime dependencies: Go standard library and the repository-local
-  `container-water-balance-poc/model` package only. `go list -m all` listed the
-  POC module and that local replacement; there are no third-party Go modules.
+- Standalone runner dependencies: Go standard library and the repository-local
+  `container-water-balance-poc/model` package. The test module also imports
+  `compact-telemetry-poc` for Stage 3 integration; its pinned codec dependencies
+  are used by tests, not by the standalone simulation runner.
 
 The implementation provides a logical clock, stateful interval simulation,
 normalized Go observation provider, constrained/versioned JSON policy engine,
@@ -77,6 +78,7 @@ All Go commands used offline module settings:
 | `go list -m all` (this directory) | Only this POC and the local container water-balance replacement. |
 | `go test -count=1 .`, `go test -count=1 ./model`, and `go vet . ./model` (container water-balance POC) | Passed; the model package has no separate test files. |
 | `go test -count=1 .` and `go vet .` (virtual-device POC) | Passed. |
+| `go test -count=1 -run '^TestStage3(IN0[1-4].*|MinimalSchemaCompatibility)$' -v .` (this directory) | Passed; IN01–IN04 and minimal schema compatibility passed. |
 | `python.exe -B -S -m unittest -v test_adapter` (virtual-sensor adapter POC) | Not run: this Windows environment resolves `python.exe` to the Microsoft Store execution alias, and no Python interpreter was found in the standard installation locations. The subsequent provider command was not reached. |
 
 Before this revision, the Python adapter suite had passed 10 tests and the
@@ -85,6 +87,38 @@ artifact byte-comparison failure; normalized generated content matched. Those
 historical results are not a rerun of this revision. The new POC sets
 `results\*.json` to LF through its local `.gitattributes` so its own generated
 hashes remain reproducible on Windows.
+
+## Stage 3 compact-telemetry integration
+
+The test-only adapter in `stage3_integration_test.go` reuses the actual
+closed-loop simulation, R06 `LocalJournal`, grouped-JSON HTTP codec, and
+Stage 2 `SynchronizeLocalJournal`. It records the existing soil-water
+observation each step and records the actual delivered irrigation as an
+`irrigation_depth` (`mm`) observation when an actuator execution occurs.
+Synchronization is attempted sequentially every 120 logical intervals and at
+the final interval. Storage and network errors are returned through the
+existing telemetry sink; the simulation records those errors and proceeds to
+the next control step.
+
+All four scenarios use 480 logical 15-minute steps and exactly match the
+checked-in `results\closed-loop.json` control trajectory and water-balance
+records. Normal outcomes are one watering event, 1.2 L delivered, zero safety
+rejections, zero water-balance residual, and final VWC
+`0.37000000000000854`.
+
+| Test | Result |
+|---|---|
+| `TestStage3IN01NormalOperation` | PASS; 481 telemetry records synchronized/acknowledged in eight HTTP requests. |
+| `TestStage3IN02BackendOffline` | PASS; four sync failures at logical steps 119, 239, 359, and 479; all 481 records remain retained within configured bounds. |
+| `TestStage3IN03StorageFailure` | PASS; 475 actual journal capacity rejections are surfaced; all 480 control steps still match baseline. An additional 8-step storage-failure probe safety-rejects all eight overlong commands without actuator execution. |
+| `TestStage3IN04Reconnect` | PASS; two offline failures precede reconnection; 481 retained identities/content are accepted and reclaimed in eight successful batch requests. |
+| `TestStage3MinimalSchemaCompatibility` | PASS; retained content decodes unchanged and schema 999 is rejected with HTTP 415 and zero ingestion. |
+
+This is a deterministic sequential logical-time test, not a real-time or
+concurrent embedded scheduling guarantee. Exact commands/results and
+machine-readable outcomes are stored in
+`../compact-telemetry-poc/results/v2/stage3/`. No existing simulation,
+policy, safety, actuator, or water-balance source was modified.
 
 ## Baseline and closed-loop evidence
 

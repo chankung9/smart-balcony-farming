@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package compacttelemetry.v2;
+
+option go_package = "compact-telemetry-poc/proto;telemetrypb";
+
+message ColumnarMetadata {
+  string device_id = 1;
+  string provider_id = 2;
+  string source_type = 3;
+  string site_id = 4;
+  string support = 5;
+  string temporal_resolution = 6;
+}
+
+message ColumnarMetric {
+  string metric = 1;
+  string unit = 2;
+}
+
+message ColumnarValue {
+  optional double value = 1;
+}
+
+message ColumnarBlock {
+  uint32 format_version = 1;
+  string schema_id = 2;
+  uint32 schema_version = 3;
+  ColumnarMetadata metadata = 4;
+  repeated ColumnarMetric metrics = 5;
+  repeated string record_ids = 6;
+  repeated uint64 sequences = 7;
+  repeated uint32 metric_indexes = 8;
+  repeated ColumnarValue values = 9;
+  repeated string timestamps = 10;
+  repeated string qualities = 11;
+}
