@@ -1,0 +1,56 @@
+Stage 4 — POC conclusion and technology recommendation
+
+Targeted equal-cohort complete-LocalJournal comparison
+------------------------------------------------------
+Directory: experiments/compact-telemetry-poc
+Environment: Windows/amd64, Go 1.27.1
+PowerShell environment:
+  $env:TELEMETRY_V2_STAGE4_EVIDENCE='results\v2\stage4\targeted-journal-comparison.json'
+Command:
+  go test -count=1 -run '^TestStage4TargetedJournalComparison$' -v .
+Result: PASS (exit status 0)
+Package output: ok compact-telemetry-poc 45.746s
+
+Workloads:
+  B01-1d-15m regular: 480 observations, 1 day, 900-second interval.
+  B02-30d-15m regular: 14,400 observations, 30 days, 900-second interval.
+Candidates: R01, R02, R03, R06.
+All candidates retained the exact same observation cohort, with no eviction
+or rejection. Observation identity, sequence, ordering, and content matched
+after close/reopen/scan. The test flushed each journal before reading
+application write counters. One run per candidate/dataset; timing is
+descriptive and not a repeated-trial distribution.
+
+Final Go regression and static analysis (after the test-code change)
+-------------------------------------------------------------------
+Directory: experiments/compact-telemetry-poc
+  go test -count=1 ./... — PASS (exit status 0; package 14.266s)
+  go vet ./... — PASS (exit status 0; no diagnostics)
+
+Evidence and historical-test handling
+--------------------------------------
+Raw Stage 4 physical journal results:
+  results/v2/stage4/targeted-journal-comparison.json
+Machine-readable Stage 4 conclusions:
+  results/v2/stage4/summary.json
+Final report:
+  FINAL_REPORT.md
+
+Stage 1 J01-J16, Stage 2 SY01-SY06, and Stage 3 IN01-IN04 suites were not
+rerun during Stage 4. Their accepted execution artifacts under results/v2/
+are cited and reused. The historical 26-variant matrix, Stage 1 physical
+retention workloads, Python tests, and protobuf interoperability tests were
+not rerun; no historical artifact was overwritten.
+
+Development iterations (not used as final evidence)
+---------------------------------------------------
+An initial compile-only command, `go test -count=1 -run '^$' .`, failed with
+exit status 1 because the new test compared uint64 journal counters with int
+record counts. The types were corrected; the subsequent targeted run compiled
+and passed.
+
+The first targeted run passed in 45.196s, but its write-counter fields were
+sampled after reopening the journal and therefore reported zero. That
+preliminary JSON was discarded. The test was corrected to explicitly flush
+and capture application write counters before close/reopen; the final
+45.746s run above is the only Stage 4 targeted result used in the report.

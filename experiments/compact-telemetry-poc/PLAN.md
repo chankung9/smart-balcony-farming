@@ -25,8 +25,10 @@ hardware power-loss safety or flash endurance. Stage 2 now implements and
 passes the revised minimal HTTP synchronization scenarios SY01–SY06; Stage 3
 closed-loop integration and schema compatibility also pass their revised
 scenarios. Evidence and exact results are under `results/v2/stage2/` and
-`results/v2/stage3/`. Stage 4, schema lifecycle, and final benchmarking remain
-deferred.
+`results/v2/stage3/`. Stage 4 has now consolidated the evidence and delivered
+a provisional prototype recommendation in [`FINAL_REPORT.md`](./FINAL_REPORT.md).
+Schema lifecycle and production benchmarking remain deferred; historical
+S01–S12 statuses are unchanged.
 
 ## Revised Stage 2 — minimal synchronization, accepted for the Stage 3 cycle
 
@@ -87,6 +89,21 @@ scheduling guarantee. See `ACCEPTANCE.md` and `REPORT.md`, and reproduce with
 the command recorded in `results/v2/stage3/execution.txt`. Detailed retry,
 duplicate-ingestion, partial-ACK, and restart semantics continue to rely on
 the accepted Stage 2 SY01–SY06 evidence.
+
+## Revised Stage 4 — evaluation complete; ready for PM review
+
+The Stage 4 evaluation reuses the historical C01–C04 results, the 26-variant
+R01–R06 physical block-store matrix, accepted Stage 1 J01–J16, Stage 2
+SY01–SY06, and Stage 3 IN01–IN04 evidence. A bounded additional comparison
+measured equal-cohort complete `LocalJournal` storage for R01, R02, R03, and
+R06 on one short and one longer regular workload. No historical matrix or
+acceptance suite was rerun.
+
+The recommendation is R06 as a local-storage prototype candidate and R03
+CBOR as a binary-wire candidate, with grouped JSON retained as the tested sync
+fallback. These remain recommendations, not final production selections or
+approved Phase 6 decisions. See [`FINAL_REPORT.md`](./FINAL_REPORT.md) and
+`results/v2/stage4/` for the report and reproducible evidence.
 
 ## Historical suite v1
 

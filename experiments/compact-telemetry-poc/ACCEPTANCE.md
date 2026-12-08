@@ -1,12 +1,13 @@
 # Acceptance evidence
 
-## Revised suite v2 — Stage 3 ready for PM review; overall POC incomplete
+## Revised suite v2 — Stage 4 ready for PM review; overall POC incomplete
 
 Stage 1 is accepted at the host-level POC boundary, and revised Stage 2
 scenarios SY01–SY06 pass; revised Stage 3 scenarios IN01–IN04 and minimal
-schema compatibility also pass. This does not complete Issue #13 or promote
-any historical S01–S12 status. The suite remains experimental, with Stage 4
-deferred. The v2 S01–S12 statuses below remain unchanged:
+schema compatibility also pass. Stage 4 has now consolidated the evidence and
+recorded provisional recommendations. This does not complete Issue #13 or
+promote any historical S01–S12 status. The suite remains experimental. The
+v2 S01–S12 statuses below remain unchanged:
 
 | Scenario | Status | Executed evidence and remaining gap |
 |---|---|---|
@@ -27,6 +28,17 @@ Evidence: codec, fixture, frame and block-store tests plus
 `results/v2/`. See [FORMAT_V2.md](./FORMAT_V2.md) and [REPORT.md](./REPORT.md)
 for measurement boundaries. PASS requires every authoritative Issue #13
 assertion, not only prototype checks.
+
+## Revised Stage 4 hypothesis evaluation — READY FOR PM REVIEW
+
+The H01–H06 conclusions, candidate comparison, Phase 6 impact, and technical
+recommendation are consolidated in [`FINAL_REPORT.md`](./FINAL_REPORT.md).
+The focused Stage 4 experiment compares R01/R02/R03/R06 with equal B01 and
+B02 cohorts through the complete `LocalJournal`, including protected-state
+and loss-summary overhead. Its raw output and exact execution record are in
+`results/v2/stage4/targeted-journal-comparison.json` and
+`results/v2/stage4/execution.txt`. Historical S01–S12 statuses above remain
+unchanged; no production format is selected.
 
 ## Revised Stage 3 minimal closed-loop integration — PASS; ready for PM review
 
@@ -117,8 +129,9 @@ Limitations: the receiver is in-memory and deduplicates only for its lifetime;
 Windows directory synchronization is a no-op; these host tests do not prove
 hardware power-loss durability. Production HTTP/authentication/TLS,
 PostgreSQL, production scheduling, and Stage 3 were outside the Stage 2
-assignment; revised Stage 3 evidence is reported separately above, and Stage 4
-remains deferred.
+assignment; revised Stage 3 evidence is reported separately above. Stage 4
+was deferred at the Stage 2 boundary and is now documented in
+[`FINAL_REPORT.md`](./FINAL_REPORT.md).
 
 ## Stage 1 remediation and targeted completion — J01–J16
 
@@ -172,8 +185,9 @@ is `results/v2/stage1/targeted-completion/coverage-matrix.md`. All J01–J16
 scenarios pass at the Stage 1 host-validation level. This does not promote
 authoritative S01–S12 or complete Issue #13. This historical Stage 1 closeout
 recorded Stages 2–4 as deferred at that time; revised Stage 2 and Stage 3
-evidence is now recorded above. Stage 4 and other authoritative work remain
-deferred, so the overall POC remains incomplete.
+evidence is now recorded above, and Stage 4 is documented in
+[`FINAL_REPORT.md`](./FINAL_REPORT.md). Other historical S01–S12 criteria
+remain in their recorded statuses; the overall POC remains incomplete.
 
 ## Historical suite v1
 

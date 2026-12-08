@@ -1,20 +1,19 @@
 # Compact telemetry storage and synchronization POC
 
-## Revised suite v2: Stage 3 ready for PM review
+## Revised suite v2: Stage 4 ready for PM review
 
-Stage 1 is accepted at the host-level POC boundary, and the minimal Stage 2
-HTTP synchronization scenarios SY01–SY06 pass against the actual `LocalJournal`.
-The implementation uses R06 packed-columnar storage and grouped JSON on the
-wire to demonstrate independently replaceable codecs. This is not completion
-of Issue #13: the minimal Stage 3 closed-loop scenarios IN01–IN04 and schema
-compatibility check now pass in the adjacent simulation POC. Historical
-S01–S12 statuses are unchanged; Stage 4, production persistence, and final
-technology decisions remain deferred. Historical physical evidence is
-preserved; Stages 2–3 did not rerun the benchmark matrix. This prototype must
-not replace a production journal in an autonomous node.
+Stages 1–3 are accepted at the host-level POC boundary. Stage 4 consolidates
+the evidence and gives a provisional next-prototype recommendation; it does
+not complete Issue #13, finalize a production format, or authorize Phase 6.
+Historical S01–S12 statuses and artifacts remain unchanged.
+
+See [FINAL_REPORT.md](./FINAL_REPORT.md) for H01–H06 conclusions, all-candidate
+comparison, the targeted equal-cohort journal evidence, Phase 6 implications,
+and limitations. Machine-readable Stage 4 conclusions and execution details
+are in [results/v2/stage4/](./results/v2/stage4/).
 
 See [FORMAT_V2.md](./FORMAT_V2.md) for format and sync boundaries,
-[ACCEPTANCE.md](./ACCEPTANCE.md) for Stage 1–3 and historical S01–S12 status,
+[ACCEPTANCE.md](./ACCEPTANCE.md) for Stage 1–4 and historical S01–S12 status,
 and [REPORT.md](./REPORT.md) for results. Stage 2 and Stage 3 evidence is under
 [results/v2/](./results/v2/); Stage 1 evidence remains under
 [results/v2/stage1/targeted-completion/](./results/v2/stage1/targeted-completion/).
@@ -32,8 +31,18 @@ Reproduce the Stage 3 integration and schema checks from
 go test -count=1 -run '^TestStage3(IN0[1-4].*|MinimalSchemaCompatibility)$' -v .
 ```
 
-The executed command results and required four-module regression commands are
-recorded in `results/v2/stage3/execution.txt`.
+The executed Stage 2 and Stage 3 command results and four-module regressions
+remain in their respective `execution.txt` files. Stage 4's targeted command
+and compact-module regressions are in `results/v2/stage4/execution.txt`.
+
+Reproduce the targeted Stage 4 complete-journal comparison from this directory
+with:
+
+```powershell
+$env:TELEMETRY_V2_STAGE4_EVIDENCE='results\v2\stage4\targeted-journal-comparison.json'
+go test -count=1 -run '^TestStage4TargetedJournalComparison$' -v .
+Remove-Item Env:\TELEMETRY_V2_STAGE4_EVIDENCE
+```
 
 To run the bounded Stage 1 R06 physical journal workloads (B01, B02 and a
 90-day extension), verify at least 10 GiB of free space first. The test also

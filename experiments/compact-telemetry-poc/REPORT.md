@@ -1,6 +1,14 @@
 # Compact telemetry storage and synchronization report
 
-## Suite v2 — Stage 3 ready for PM review; overall POC incomplete
+## Suite v2 — Stage 4 ready for PM review; Issue #13 remains open
+
+The Stage 4 evidence-backed conclusions and provisional technical
+recommendations are in [`FINAL_REPORT.md`](./FINAL_REPORT.md). The report
+reuses suite-v1 C01–C04 data, the R01–R06 block-store matrix, accepted
+Stage 1–3 evidence, and one bounded equal-cohort complete-journal comparison.
+It preserves the historical S01–S12 statuses and does not select a production
+format or finalize Phase 6 decisions. Machine-readable results and exact
+Stage 4 commands are under `results/v2/stage4/`.
 
 ### Stage 1 remediation — PARTIAL
 
@@ -96,8 +104,9 @@ establish hardware power-loss durability.
 
 Stage 1 completion does not promote authoritative S01–S12 or complete Issue
 #13. Historical S03, S05, S06, and S07 statuses remain PARTIAL and unchanged.
-Stages 1–2 are accepted for this POC cycle, and Stage 3 is ready for PM review.
-Stage 4 remains deferred, so the overall POC remains incomplete.
+At the time of this Stage 1 closeout, Stages 2–4 were deferred. Stage 2 and
+Stage 3 evidence is recorded below; the Stage 4 evaluation is now recorded in
+`FINAL_REPORT.md`. The overall POC and Issue #13 remain open.
 
 ### Stage 2 minimal synchronization — PASS; accepted for the Stage 3 cycle
 
@@ -145,10 +154,11 @@ were not run because their code and contracts were not affected.
 Known limitations: receiver deduplication is process-lifetime only; host
 directory-sync semantics (including the Windows no-op) do not establish
 hardware power-loss durability; authentication, TLS, a production backend,
-background scheduling, fleet management, and Stage 4 remain deferred. The
-experimental acknowledgement marker/reclamation extension does not alter the
-Stage 1 storage format or retention policy. Issue #13 remains open and
-historical S01–S12 statuses are unchanged.
+background scheduling, and fleet management remain deferred. Stage 4 was
+deferred at the time of the Stage 2 close; its evaluation is now documented in
+`FINAL_REPORT.md`. The experimental acknowledgement marker/reclamation
+extension does not alter the Stage 1 storage format or retention policy. Issue
+#13 remains open and historical S01–S12 statuses are unchanged.
 
 ### Stage 3 minimal closed-loop integration — PASS; ready for PM review
 
@@ -195,9 +205,11 @@ Exact test and regression commands/results are in
 are in `results/v2/stage3/summary.json`. These tests establish logical
 simulation independence only. They do not establish real-time embedded
 scheduling, concurrent control/network operation, hardware safety, or physical
-power-loss behavior. Stage 4, production backend/security, durable server-side
-deduplication, and hardware integration remain deferred. Historical S01–S12
-statuses, including S11 NOT RUN, remain unchanged; Issue #13 is not complete.
+power-loss behavior. Stage 4 was deferred at this Stage 3 boundary; the
+evaluation is now documented in `FINAL_REPORT.md`. Production
+backend/security, durable server-side deduplication, and hardware integration
+remain deferred. Historical S01–S12 statuses, including S11 NOT RUN, remain
+unchanged; Issue #13 is not complete.
 
 #### Reproduction and regression checks
 

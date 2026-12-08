@@ -1,0 +1,161 @@
+{
+  "stage": "Stage 4 POC conclusion and technology recommendation",
+  "status": "STAGE_4_READY_FOR_PM_REVIEW",
+  "repository": "chankung9/smart-balcony-farming",
+  "branch": "feature/compact-telemetry-poc",
+  "evaluation_base_commit": "9ebeaa0d312dc5fca8390aa57caa69b07bba818f",
+  "report": "experiments/compact-telemetry-poc/FINAL_REPORT.md",
+  "evidence_revision_boundaries": [
+    {
+      "evidence": "results/v2/matrix/ and results/v2/block-store-*.json",
+      "generator_version": "1.0.0",
+      "seed": 20261207,
+      "source_commit_recorded": false,
+      "note": "The Stage 1 targeted-completion summary says the historical physical matrix was not rerun; its source commit cannot be inferred from the later Stage 1 acceptance commit."
+    },
+    {
+      "evidence": "results/v2/stage1/local-journal-physical.json and results/v2/stage1/remediation/physical-retention.json",
+      "owner_accepted_stage1_commit": "b34d316d15dacb8401f25f5eb872a687ca5ac57e",
+      "physical_test_source_commit_recorded": false,
+      "targeted_completion_starting_commit": "54fa64bd2a6cced6699826990eba48d743d80343",
+      "note": "The accepted revision and the targeted-completion starting commit do not identify the exact source revision used for these physical measurements."
+    },
+    {
+      "evidence": "Historical suite-v1 C01-C04 results under results/",
+      "issue_history_implementation_commit": "1e540f4f3fe05bf0787d361511e84998ec50ab13",
+      "issue_history_review_commit": "94f0b914ec82af40852bf097c20c98cbc2c2521f",
+      "note": "These are issue-history implementation/review references; do not infer that every historical measurement row came from one of these revisions."
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H01",
+      "conclusion": "SUPPORTED",
+      "evidence": [
+        "results/benchmark_summary.csv",
+        "results/network_results.jsonl",
+        "results/v2/matrix/",
+        "results/v2/stage1/local-journal-physical.json",
+        "results/v2/stage4/targeted-journal-comparison.json"
+      ],
+      "boundary": "Complete LocalJournal measurements cover R01/R02/R03/R06, equal retained cohorts, B01-1d-15m and B02-30d-15m on one Windows host. Historical 26-variant results are physical block-store results, not complete journals."
+    },
+    {
+      "id": "H02",
+      "conclusion": "SUPPORTED",
+      "evidence": [
+        "results/v2/stage1/remediation/physical-retention.json",
+        "results/v2/stage2/summary.json",
+        "results/v2/stage3/summary.json"
+      ],
+      "boundary": "Bounded host journal and logical offline scenarios; no fixed production retention duration or embedded capacity."
+    },
+    {
+      "id": "H03",
+      "conclusion": "SUPPORTED",
+      "evidence": [
+        "results/v2/stage2/summary.json",
+        "results/v2/stage3/summary.json"
+      ],
+      "boundary": "Sequential sync to a test-only HTTP receiver."
+    },
+    {
+      "id": "H04",
+      "conclusion": "SUPPORTED",
+      "evidence": [
+        "results/v2/stage2/summary.json"
+      ],
+      "boundary": "Duplicate suppression and conflict detection are demonstrated only for the in-memory receiver lifetime."
+    },
+    {
+      "id": "H05",
+      "conclusion": "SUPPORTED",
+      "evidence": [
+        "results/v2/stage3/summary.json"
+      ],
+      "boundary": "Logical simulation control and safety; not real-time scheduling or physical actuation."
+    },
+    {
+      "id": "H06",
+      "conclusion": "SUPPORTED",
+      "evidence": [
+        "experiments/compact-telemetry-poc/FINAL_REPORT.md"
+      ],
+      "boundary": "Supports next-prototype candidates only; no production format or Phase 6 decision is finalized."
+    }
+  ],
+  "targeted_comparison": {
+    "result": "PASS",
+    "artifact": "results/v2/stage4/targeted-journal-comparison.json",
+    "candidates": [
+      "R01",
+      "R02",
+      "R03",
+      "R06"
+    ],
+    "datasets": [
+      {
+        "id": "B01-1d-15m",
+        "records": 480,
+        "r01_total_logical_bytes": 329958,
+        "r06_total_logical_bytes": 167524,
+        "r06_reduction_vs_r01_percent": 49.23
+      },
+      {
+        "id": "B02-30d-15m",
+        "records": 14400,
+        "r01_total_logical_bytes": 5888170,
+        "r06_total_logical_bytes": 986107,
+        "r06_reduction_vs_r01_percent": 83.25
+      }
+    ],
+    "retention": "All candidates retained identical observation cohorts; zero evictions and rejections. Identity and observations matched after restart.",
+    "measurement_count": "One sequential physical run per candidate and dataset; timing values are descriptive, not distributions."
+  },
+  "recommendations": {
+    "local_storage": "Next prototype candidate: R06 delta/compact-quality custom columnar codec in a bounded append-only segmented journal. This is not a production selection.",
+    "wire_encoding": "Next binary-wire candidate: R03 CBOR. Keep grouped JSON as the currently tested synchronization fallback until codec-specific end-to-end validation.",
+    "synchronization": "Keep stable per-record identity and persistent sequence, bounded sequential HTTP batches, per-record durable ACKs, retry, conflict detection, and reclaim only fully acknowledged segments.",
+    "phase6": {
+      "T05": "Retain UUID plus persistent device sequence as the reference; Owner must decide production key and durable backend idempotency.",
+      "T06": "Review R06 local candidate alongside write-amplification and hardware recovery limits; Owner approval required.",
+      "T07": "Review R03 wire candidate against proven grouped JSON sync behavior; Owner approval required.",
+      "T09": "Keep finalization deferred; PostgreSQL-only and Relational + JSONB direction unchanged."
+    }
+  },
+  "validation": [
+    {
+      "directory": "experiments/compact-telemetry-poc",
+      "command": "go test -count=1 -run '^TestStage4TargetedJournalComparison$' -v .",
+      "result": "PASS",
+      "exit_code": 0,
+      "package_duration": "45.746s"
+    },
+    {
+      "directory": "experiments/compact-telemetry-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0,
+      "package_duration": "14.266s"
+    },
+    {
+      "directory": "experiments/compact-telemetry-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    }
+  ],
+  "not_rerun": [
+    "Accepted Stage 1 J01-J16, Stage 2 SY01-SY06, and Stage 3 IN01-IN04 suites; their exact historical execution evidence is reused.",
+    "Historical 26-variant/156-measurement matrix and Stage 1 physical workloads; existing outputs are preserved and reused.",
+    "Python/protobuf interoperability, because the Stage 4 targeted change is confined to the Go journal test and evidence."
+  ],
+  "limitations": [
+    "No complete network traffic including HTTP headers/TLS or lower layers was measured.",
+    "The targeted journal comparison covers two regular 15-minute cohorts, four candidates, one Windows host, and one run per pair.",
+    "Allocated bytes exclude directory and filesystem metadata.",
+    "The receiver's deduplication is in-memory only; durable production backend idempotency is untested.",
+    "No ESP32, flash endurance, hardware power-loss, physical safety, or real-time scheduling validation was performed.",
+    "Historical S01-S12 statuses are unchanged; Issue #13 is not declared complete."
+  ]
+}
