@@ -21,8 +21,38 @@ workloads, plus R01 30-day retention; that historical evidence was not rerun
 because journal behavior did not change. Current test evidence and J01–J16
 status are recorded in `REPORT.md`, `ACCEPTANCE.md`, and
 `results/v2/stage1/targeted-completion/`. The evidence does not establish
-hardware power-loss safety or flash endurance. Durable synchronization, schema
-lifecycle, and final benchmark stages remain deferred.
+hardware power-loss safety or flash endurance. Stage 2 now implements and
+passes the revised minimal HTTP synchronization scenarios SY01–SY06; the
+evidence and exact regression results are under `results/v2/stage2/`. Stages
+3–4, schema lifecycle, and final benchmarking remain deferred.
+
+## Revised Stage 2 — minimal synchronization, ready for PM review
+
+The Stage 2 flow reuses `LocalJournal`, stable record identities, the existing
+wire codecs, and the test-only in-memory HTTP receiver. It flushes and selects
+sequence-ordered unacknowledged records, sends bounded sequential batches,
+validates per-record results, and persists each accepted identity in a
+versioned CRC-protected acknowledgement marker before reclamation. An entire
+segment is removed only after every record in it is acknowledged. A partial
+ACK therefore cannot reclaim an unacknowledged record; ACKed records in a
+shared segment are skipped on retry and remain on disk until the segment is
+fully reclaimable.
+
+| Scenario | Test | Result |
+|---|---|---|
+| SY01 Normal Upload and cross-codec | `TestSyncLocalJournalSY01NormalUploadAndCrossCodec` | PASS |
+| SY02 Offline Accumulation | `TestSyncLocalJournalSY02OfflineAccumulation` | PASS |
+| SY03 Reconnect | `TestSyncLocalJournalSY03Reconnect` | PASS |
+| SY04 Lost ACK, retry, and content conflict | `TestSyncLocalJournalSY04LostAckRetryAndContentConflict` | PASS |
+| SY05 Partial ACK and reclamation | `TestSyncLocalJournalSY05PartialAcknowledgementReclamation` | PASS |
+| SY06 Restart recovery | `TestSyncLocalJournalSY06RestartRecovery` | PASS |
+
+The representative pairing is local `PackedColumnarCodec{Delta:true}` with
+`grouped-json` network batches. The receiver deduplicates identity/content
+within its process lifetime only. See `ACCEPTANCE.md` and the machine-readable
+`results/v2/stage2/summary.json` for assertions, regression results, and
+limitations. This Stage 2 result neither completes Issue #13 nor selects a
+production format.
 
 See [FORMAT_V2.md](./FORMAT_V2.md) for the formats and sync boundaries and
 [ACCEPTANCE.md](./ACCEPTANCE.md) for revised scenario status. Suite v1
@@ -84,15 +114,16 @@ exact lifetime aggregate counts by category and priority in a CRC-protected
 dual-slot summary before truncating compacted detail. At most 64 sequence
 ranges are retained; old exact UUID lists are unavailable after compaction.
 Unresolved retention intents are never compacted and can force a fail-closed
-result. Receiver acceptance remains in-memory. Durable synchronization
-acknowledgements, retry integration, and acknowledgement-driven cleanup are
-deferred.
+result. Stage 2 synchronization acknowledgement markers are stored separately
+from telemetry and included in logical storage accounting. They are persisted
+before cleanup; only fully acknowledged segments are reclaimed. Receiver
+acceptance and deduplication state remains in-memory and process-lifetime only.
 
 ## Deferred and bounded validation
 
 The full codec workload matrix is executed by the benchmark command. Journal
 fault tests exercise bounded capacity, priority eviction, restart, torn/corrupt
-segments, identity persistence, and acknowledgement cleanup. Opt-in physical
+segments, identity persistence, and acknowledgement-driven cleanup. Opt-in physical
 filesystem tests are limited to the explicit one-day and month-long record
 counts in `evidence_test.go`; the millions-of-files B06 case is not physically
 written. The POC makes no claim of filesystem endurance or physical-device

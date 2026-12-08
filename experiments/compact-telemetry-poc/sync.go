@@ -35,6 +35,7 @@ type SyncAcknowledgement struct {
 	BatchID              string   `json:"batch_id"`
 	AcceptedSequences    []uint64 `json:"accepted_sequences"`
 	RejectedSequences    []uint64 `json:"rejected_sequences,omitempty"`
+	ConflictedSequences  []uint64 `json:"conflicted_sequences,omitempty"`
 	HighestContiguousSeq uint64   `json:"highest_contiguous_sequence"`
 	DurabilityBoundary   string   `json:"durability_boundary"`
 }
@@ -53,7 +54,7 @@ type Receiver struct {
 func NewReceiver(maxPayloadBytes int64) *Receiver {
 	return &Receiver{
 		MaxPayloadBytes: maxPayloadBytes, MaxAcceptedRecords: MaxReceiverRecords,
-		records:         make(map[string]string), sequences: make(map[string]map[uint64]bool),
+		records: make(map[string]string), sequences: make(map[string]map[uint64]bool),
 		highestContiguous: make(map[string]uint64),
 	}
 }
@@ -143,6 +144,7 @@ func (r *Receiver) accept(deviceID, batchID string, records []Record) SyncAcknow
 		if existing, ok := r.records[key]; ok {
 			if existing != hash {
 				ack.RejectedSequences = append(ack.RejectedSequences, record.Sequence)
+				ack.ConflictedSequences = append(ack.ConflictedSequences, record.Sequence)
 				continue
 			}
 		} else {

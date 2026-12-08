@@ -152,6 +152,43 @@ segment entries; rotation and successful `Close` also synchronize. The Windows
 directory-sync helper is a no-op, so directory-entry durability is not
 established there. Host filesystem tests do not certify hardware power-loss
 behavior or coordinate multiple processes. The caller must enforce a single
-writer. Durable acknowledgements, retry integration, acknowledgement-driven
-reclamation, schema lifecycle and production journal integration remain
-deferred.
+writer. Durable acknowledgement and reclamation behavior is an experimental
+Stage 2 extension described below; schema lifecycle and production journal
+integration remain deferred.
+
+## Stage 2 synchronization and acknowledgement markers
+
+`SynchronizeLocalJournal` flushes the local journal, selects retained
+unacknowledged records in sequence order, and sends bounded sequential batches
+through the existing HTTP client. Shared-metadata block batches stop at
+provider/source/spatial/resolution transitions rather than relabeling records.
+The wire codec is selected independently
+from the journal codec; the acceptance fixture stores with
+`PackedColumnarCodec{Delta:true}` and sends grouped JSON. Receiver responses
+are validated per record. A successful HTTP status does not acknowledge
+records absent from `accepted_sequences`; rejected and conflicted records
+remain pending.
+
+An accepted local record is represented by a 32-byte marker in the
+`acknowledgements` directory: four-byte `ACK1` magic, little-endian uint64
+sequence, 16 UUID bytes, and little-endian CRC-32/IEEE over the first 28 bytes.
+The marker is written to a temporary file, synchronized, renamed to its
+sequence-named final path, and the directory is synchronized before cleanup.
+The temporary file is discarded during recovery if publication was
+interrupted. Marker bytes count in the journal's logical storage inventory.
+
+Reclamation is segment-granular: a segment is removed only after every
+record in it has a matching durable acknowledgement. Partial progress is
+persisted; acknowledged records in a mixed segment are excluded from later
+uploads but remain physically present until that segment is wholly
+acknowledged. If segment inspection detects corruption, reclamation is skipped
+rather than risking an unacknowledged record. A failed or ambiguous network
+request does not create an ACK marker. The receiver deduplicates identity and
+content only for its in-memory process lifetime; persistent backend
+idempotency, production HTTP security, scheduling, and production journal
+integration remain deferred.
+
+Acknowledgement-driven deletion is distinct from retention-policy eviction:
+only fully ACKed segments qualify, and their removal does not create a loss
+event. Existing priority/capacity eviction continues to use the Stage 1
+intent, completion, and loss-ledger path.

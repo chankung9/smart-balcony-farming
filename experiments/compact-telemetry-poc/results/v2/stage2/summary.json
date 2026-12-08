@@ -1,0 +1,115 @@
+{
+  "stage": "Stage 2 — Minimal Synchronization POC",
+  "status": "STAGE_2_READY_FOR_PM_REVIEW",
+  "repository": "chankung9/smart-balcony-farming",
+  "branch": "feature/compact-telemetry-poc",
+  "starting_commit": "b34d316d15dacb8401f25f5eb872a687ca5ac57e",
+  "storage_codec": "PackedColumnarCodec{Delta:true}",
+  "wire_codec": "grouped-json",
+  "transport": "Sequential bounded HTTP batches to a test-only in-memory receiver",
+  "acceptance": [
+    {
+      "id": "SY01",
+      "test": "TestSyncLocalJournalSY01NormalUploadAndCrossCodec",
+      "status": "PASS",
+      "result": "Five records across three metadata groups reconstructed exactly after three bounded HTTP batches; all acknowledged records were reclaimed."
+    },
+    {
+      "id": "SY02",
+      "test": "TestSyncLocalJournalSY02OfflineAccumulation",
+      "status": "PASS",
+      "result": "Unavailable receiver produced no acknowledgements; five records remained retained within configured storage limits."
+    },
+    {
+      "id": "SY03",
+      "test": "TestSyncLocalJournalSY03Reconnect",
+      "status": "PASS",
+      "result": "Four retained records synchronized after connectivity returned."
+    },
+    {
+      "id": "SY04",
+      "test": "TestSyncLocalJournalSY04LostAckRetryAndContentConflict",
+      "status": "PASS",
+      "result": "Lost acknowledgement caused byte-identical retry without duplicate logical ingestion; changed content under an existing identity was explicitly rejected as a conflict."
+    },
+    {
+      "id": "SY05",
+      "test": "TestSyncLocalJournalSY05PartialAcknowledgementReclamation",
+      "status": "PASS",
+      "result": "Two acknowledged single-record segments reclaimed without retention-policy evictions; the unacknowledged third record remained retained. A shared-segment subtest confirmed acknowledged records are not retransmitted, unacknowledged records are not reclaimed, and the segment is removed after its final ACK."
+    },
+    {
+      "id": "SY06",
+      "test": "TestSyncLocalJournalSY06RestartRecovery",
+      "status": "PASS",
+      "result": "Restart after durable ACK persistence and before removal preserved device identity, recovered reclamation, resumed unacknowledged records, and deduplicated receiver effects."
+    }
+  ],
+  "acknowledgement_marker": {
+    "size_bytes": 32,
+    "layout": "ACK1 magic; little-endian uint64 sequence; 16 UUID bytes; CRC-32/IEEE over the first 28 bytes",
+    "reclamation": "Persist marker before removal; remove a segment only when every record in it is acknowledged.",
+    "storage_accounting": "Marker bytes are included in LocalJournal logical total bytes."
+  },
+  "regressions": [
+    {
+      "module": "experiments/compact-telemetry-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "module": "experiments/compact-telemetry-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "module": "experiments/closed-loop-simulation-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "module": "experiments/closed-loop-simulation-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "module": "experiments/container-water-balance-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "module": "experiments/container-water-balance-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "module": "experiments/virtual-device-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "module": "experiments/virtual-device-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    }
+  ],
+  "not_run": [
+    "Python and protobuf interoperability regressions were not affected by the changed code.",
+    "Race detector was not run; it is not required for this Stage 2 acceptance and the known environment limitation was not addressed."
+  ],
+  "limitations": [
+    "Receiver deduplication is in-memory and limited to the receiver process lifetime.",
+    "Reclamation is segment-granular; acknowledged records in a mixed segment remain on disk but are excluded from retries until the segment can be removed safely.",
+    "Windows directory synchronization is a no-op; tests do not establish hardware power-loss durability.",
+    "Production HTTP security, backend persistence, scheduling, fleet management, Stage 3, and Stage 4 remain deferred.",
+    "Historical S01–S12 statuses are unchanged; Issue #13 is not declared complete."
+  ]
+}

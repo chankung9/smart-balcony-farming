@@ -147,6 +147,8 @@ type LocalJournalStats struct {
 	ProtectedStateBytes          int64             `json:"protected_state_bytes"`
 	LossLedgerBytes              int64             `json:"loss_ledger_bytes"`
 	LossSummaryBytes             int64             `json:"loss_summary_bytes"`
+	AcknowledgementBytes         int64             `json:"acknowledgement_bytes"`
+	AcknowledgementFiles         int               `json:"acknowledgement_files"`
 	QuarantineBytes              int64             `json:"quarantine_bytes"`
 	QuarantineFiles              int               `json:"quarantine_files"`
 	TemporaryBytes               int64             `json:"temporary_bytes"`
@@ -191,6 +193,7 @@ type journalBuffer struct {
 
 type LocalJournal struct {
 	mu                   sync.Mutex
+	syncMu               sync.Mutex
 	dir                  string
 	codec                Codec
 	limits               LocalJournalLimits
@@ -320,6 +323,9 @@ func openLocalJournalWithFaultHook(
 	}
 	if err := journal.reconcileAllocationsAndGaps(); err != nil {
 		return fail(fmt.Errorf("reconcile journal recovery state: %w", err))
+	}
+	if err := journal.recoverSyncAcknowledgements(); err != nil {
+		return fail(fmt.Errorf("recover synchronization acknowledgements: %w", err))
 	}
 	if err := journal.enforceConfiguredCapacity(); err != nil {
 		return fail(fmt.Errorf("enforce configured journal limits: %w", err))
@@ -1024,6 +1030,29 @@ func (j *LocalJournal) statsLocked() (LocalJournalStats, error) {
 	}
 	for _, entry := range entries {
 		if entry.IsDir() {
+			if entry.Name() == syncAcknowledgementDirectory {
+				ackPath := filepath.Join(j.dir, entry.Name())
+				files, err := os.ReadDir(ackPath)
+				if err != nil {
+					return stats, fmt.Errorf("read acknowledgement inventory: %w", err)
+				}
+				for _, file := range files {
+					info, err := file.Info()
+					if err != nil {
+						return stats, err
+					}
+					if !info.Mode().IsRegular() {
+						return stats, fmt.Errorf("acknowledgement directory contains a non-regular file %q", filepath.Join(ackPath, file.Name()))
+					}
+					if strings.HasSuffix(file.Name(), ".tmp") {
+						stats.TemporaryBytes += info.Size()
+					} else {
+						stats.AcknowledgementBytes += info.Size()
+						stats.AcknowledgementFiles++
+					}
+				}
+				continue
+			}
 			if !strings.HasPrefix(entry.Name(), "telemetry-") {
 				continue
 			}
@@ -1067,7 +1096,7 @@ func (j *LocalJournal) statsLocked() (LocalJournalStats, error) {
 		}
 	}
 	stats.TotalBytes = stats.TelemetryBytes + stats.ProtectedStateBytes + stats.LossLedgerBytes +
-		stats.LossSummaryBytes + stats.QuarantineBytes + stats.TemporaryBytes
+		stats.LossSummaryBytes + stats.AcknowledgementBytes + stats.QuarantineBytes + stats.TemporaryBytes
 	stats.TransientLimitBytes = j.limits.MaxTotalBytes + j.limits.MaxSegmentBytes + j.limits.MaxLossLedgerBytes
 	stats.EvictedRecords = sumLossCounts(summary, lossCategoryEvicted)
 	stats.RejectedRecords = sumLossCounts(summary, lossCategoryRejected)
@@ -1615,6 +1644,8 @@ func (j *LocalJournal) checkOpen() error {
 }
 
 func (j *LocalJournal) Close() error {
+	j.syncMu.Lock()
+	defer j.syncMu.Unlock()
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.closed {
@@ -1678,6 +1709,7 @@ func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateSt
 		}
 		for _, entry := range entries {
 			if entry.Name() == "loss-ledger.ctj" || entry.Name() == "loss-summary.bin" ||
+				entry.Name() == syncAcknowledgementDirectory ||
 				(strings.HasPrefix(entry.Name(), "telemetry-") && entry.IsDir()) {
 				return nil, "", fmt.Errorf("protected state is missing from a non-empty journal directory; refusing to regenerate device identity")
 			}

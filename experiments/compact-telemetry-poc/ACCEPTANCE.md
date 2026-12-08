@@ -1,22 +1,23 @@
 # Acceptance evidence
 
-## Revised suite v2 — BLOCKED
+## Revised suite v2 — Stage 2 ready for PM review; overall POC incomplete
 
-The v2 suite remains experimental; Stage 1 remediation does not complete Issue
-#13 or authorize a technology selection. The historical statuses below apply
-only to suite v1. Revised scenario status:
+Stage 1 is accepted at the host-level POC boundary, and revised Stage 2
+scenarios SY01–SY06 pass. This does not complete Issue #13 or promote any
+historical S01–S12 status. The suite remains experimental, with Stages 3–4
+deferred. The v2 S01–S12 statuses below remain unchanged:
 
 | Scenario | Status | Executed evidence and remaining gap |
 |---|---|---|
 | S01 | PARTIAL | All 26 historical dataset hashes match for each of six codecs, and the transition fixture reproduces. Additional schema-transition fixtures are missing. |
 | S02 | PARTIAL | All 156 matrix cases and 36 cross-codec fixture combinations round-trip; the complete input and schema matrix is not executed. |
-| S03 | PARTIAL | Historical 156 prototype segment measurements remain intact. Remediation adds R06 one-day/30-day/90-day/mixed-priority complete-journal accounting and R01 30-day retention. Grouped JSON control, comparable complete-journal accounting for all codecs and acknowledgement overhead remain missing. |
+| S03 | PARTIAL | Historical 156 prototype segment measurements remain intact. Remediation adds R06 one-day/30-day/90-day/mixed-priority complete-journal accounting and R01 30-day retention. Grouped JSON control and comparable complete-journal accounting for all codecs remain missing; Stage 2 marker size is documented but no full physical benchmark was added. |
 | S04 | PARTIAL | Codec performance and resource measurements plus remediation append/recovery/write/sync counters exist. Repeated journal and synchronization distributions are missing. |
 | S05 | PARTIAL | Remediation physically exercises repeated byte/segment retention pressure, ledger compaction and restart for R06 and R01 in isolated bounded journals. The full B06 workload under journal retention, endurance and all-codec retention comparisons remain deferred. |
 | S06 | PARTIAL | Protected identity, references, sparse high sequences, dual-slot recovery, repeated restart and subprocess termination are tested. Not every protected-state failure boundary or hardware power-loss condition is established. |
 | S07 | PARTIAL | Middle-block corruption, incomplete tail, unlocatable header, bounded quarantine rejection and explicit unknown outcomes are tested. Successful quarantine recovery and every codec/schema corruption boundary are not established. |
-| S08 | PARTIAL | Re-encoding/regrouping preserves records across 36 codec pairs; store-to-HTTP tests exercise repeat requests and conflicts. Integrated v2 retry synchronization remains deferred. |
-| S09 | PARTIAL | Store-to-HTTP tests exercise partial acknowledgement and leave records retained. Persistent acknowledgements and acknowledgement-driven cleanup remain deferred. |
+| S08 | PARTIAL | Re-encoding/regrouping preserves records across 36 codec pairs; Stage 2 SY01–SY06 now exercise integrated HTTP retry, conflict detection, and a representative cross-codec flow. Full historical candidate-pair and workload coverage remains incomplete. |
+| S09 | PARTIAL | Stage 2 now persists per-record ACK state, recovers it after restart, and safely reclaims fully acknowledged segments. The full historical interruption matrix across blocks and cleanup boundaries remains incomplete. |
 | S10 | PARTIAL | Selected unknown schema, field, dictionary and version cases are tested; the complete compatibility matrix for every candidate is missing. |
 | S11 | NOT RUN | The revised block store is not integrated into the closed-loop fault tests. |
 | S12 | PARTIAL | Historical fixtures and remediation physical evidence are reproducible. The full required v2 methodology and final benchmark remain incomplete. |
@@ -25,6 +26,54 @@ Evidence: codec, fixture, frame and block-store tests plus
 `results/v2/`. See [FORMAT_V2.md](./FORMAT_V2.md) and [REPORT.md](./REPORT.md)
 for measurement boundaries. PASS requires every authoritative Issue #13
 assertion, not only prototype checks.
+
+## Revised Stage 2 minimal synchronization — PASS; ready for PM review
+
+These six scenarios are the authoritative acceptance scope for the authorized
+Stage 2 cycle. Tests use the actual `LocalJournal`, local HTTP requests, the
+test-only in-memory receiver, R06 packed-columnar local storage, and grouped
+JSON wire encoding. The named command passed:
+`go test -count=1 -run '^TestSyncLocalJournalSY0[1-6]' -v .`.
+
+| ID / status | Test name | Executed assertions and result |
+|---|---|---|
+| **SY01 — PASS** | `TestSyncLocalJournalSY01NormalUploadAndCrossCodec` | Upload five records across three metadata groups in three bounded HTTP batches; grouped JSON decoding reconstructs the exact records stored with `PackedColumnarCodec{Delta:true}`. All five are acknowledged and reclaimed. |
+| **SY02 — PASS** | `TestSyncLocalJournalSY02OfflineAccumulation` | Close the local test receiver and attempt upload. The request fails, no ACK is persisted, all five records remain available, and logical journal bytes stay within `MaxTotalBytes`. |
+| **SY03 — PASS** | `TestSyncLocalJournalSY03Reconnect` | Accumulate four retained records while offline, then reconnect to a real local HTTP receiver. All four are accepted and reclaimed. |
+| **SY04 — PASS** | `TestSyncLocalJournalSY04LostAckRetryAndContentConflict` | Receiver processes a three-record request but the first ACK is lost. Retry sends byte-identical payload; the receiver counts only three logical records. A changed record under an existing identity is explicitly returned in `conflicted_sequences` and rejected. |
+| **SY05 — PASS** | `TestSyncLocalJournalSY05PartialAcknowledgementReclamation` | Receiver accepts two of three records. The two acknowledged single-record segments are reclaimed; the unacknowledged third identity remains retained and is the only pending retry. A shared-segment subtest keeps the mixed segment intact, skips ACKed records on retry, and reclaims it after the final ACK. |
+| **SY06 — PASS** | `TestSyncLocalJournalSY06RestartRecovery` | Inject an interruption after a synced ACK marker and before segment removal. Restart preserves device identity, completes safe reclamation, resumes with the unacknowledged records, and deduplicates their redelivery within the receiver lifetime. |
+
+The ACK marker is 32 bytes (`ACK1`, little-endian uint64 sequence, 16-byte
+UUID, CRC-32/IEEE over the preceding 28 bytes). A temporary marker is synced
+and renamed before the containing segment can be removed. Marker bytes count
+in the journal's logical storage inventory. Reclamation is segment-granular:
+segments containing any unacknowledged records remain; already acknowledged
+records in such segments are excluded from subsequent uploads. SY05 configures
+both one-record-per-segment reclamation and a shared segment to prove
+acknowledged reclamation without risking unacknowledged data.
+
+Regression results (exit status 0 for each command):
+
+| Exact command | Directory | Result |
+|---|---|---|
+| `go test -count=1 ./...` | `experiments/compact-telemetry-poc` | PASS |
+| `go vet ./...` | `experiments/compact-telemetry-poc` | PASS |
+| `go test -count=1 ./...` | `experiments/closed-loop-simulation-poc` | PASS |
+| `go vet ./...` | `experiments/closed-loop-simulation-poc` | PASS |
+| `go test -count=1 ./...` | `experiments/container-water-balance-poc` | PASS |
+| `go vet ./...` | `experiments/container-water-balance-poc` | PASS |
+| `go test -count=1 ./...` | `experiments/virtual-device-poc` | PASS |
+| `go vet ./...` | `experiments/virtual-device-poc` | PASS |
+
+Exact reproducible output is preserved in
+`results/v2/stage2/execution.txt`; the concise machine-readable result is
+`results/v2/stage2/summary.json`. Python and protobuf interoperability
+regressions were not run because their code/contracts were not affected.
+Limitations: the receiver is in-memory and deduplicates only for its lifetime;
+Windows directory synchronization is a no-op; these host tests do not prove
+hardware power-loss durability. Production HTTP/authentication/TLS,
+PostgreSQL, scheduling, and Stages 3–4 remain out of scope.
 
 ## Stage 1 remediation and targeted completion — J01–J16
 
@@ -76,8 +125,9 @@ The exact run results and environment are recorded in
 `results/v2/stage1/targeted-completion/summary.json`; the assertion-level map
 is `results/v2/stage1/targeted-completion/coverage-matrix.md`. All J01–J16
 scenarios pass at the Stage 1 host-validation level. This does not promote
-authoritative S01–S12 or complete Issue #13. The full POC remains BLOCKED
-while Stages 2–4 and other authoritative acceptance work remain deferred.
+authoritative S01–S12 or complete Issue #13. Stage 2 now passes its revised
+SY01–SY06 scope; Stages 3–4 and other authoritative work remain deferred, so
+the overall POC remains incomplete.
 
 ## Historical suite v1
 

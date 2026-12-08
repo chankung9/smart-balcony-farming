@@ -1,21 +1,31 @@
 # Compact telemetry storage and synchronization POC
 
-## Suite v2: incomplete block-store prototype
+## Revised suite v2: Stage 2 ready for PM review
 
-The revised experiment remains **BLOCKED** and is not ready for final PM
-acceptance. Stage 1 host validation now passes all J01–J16 scenarios, including
-the storage-fault matrix, corruption matrix, and six required subprocess
-termination boundaries. This does not promote authoritative S01–S12 or
-complete Issue #13. Durable synchronization, schema lifecycle, and final
-benchmark work remain deferred. Historical physical evidence is preserved;
-the opt-in physical workloads were not rerun. This prototype must not replace
-a production journal in an autonomous node.
+Stage 1 is accepted at the host-level POC boundary, and the minimal Stage 2
+HTTP synchronization scenarios SY01–SY06 pass against the actual `LocalJournal`.
+The implementation uses R06 packed-columnar storage and grouped JSON on the
+wire to demonstrate independently replaceable codecs. This is not completion
+of Issue #13: historical S01–S12 statuses are unchanged, and Stages 3–4,
+production persistence, and final technology decisions remain deferred.
+Historical physical evidence is preserved; Stage 2 did not rerun the benchmark
+matrix. This prototype must not replace a production journal in an autonomous
+node.
 
 See [FORMAT_V2.md](./FORMAT_V2.md) for format and sync boundaries,
-[ACCEPTANCE.md](./ACCEPTANCE.md) for J01–J16 and S01–S12 status, and
-[REPORT.md](./REPORT.md) for results. Reproducible targeted-completion
-evidence is under
+[ACCEPTANCE.md](./ACCEPTANCE.md) for Stage 1, Stage 2, and historical S01–S12
+status, and [REPORT.md](./REPORT.md) for results. Stage 2 evidence is under
+[results/v2/stage2/](./results/v2/stage2/); Stage 1 evidence remains under
 [results/v2/stage1/targeted-completion/](./results/v2/stage1/targeted-completion/).
+
+Reproduce the six Stage 2 scenarios from this directory with:
+
+```powershell
+go test -count=1 -run '^TestSyncLocalJournalSY0[1-6]' -v .
+```
+
+The executed command results and required four-module regression commands are
+recorded in `results/v2/stage2/execution.txt`.
 
 To run the bounded Stage 1 R06 physical journal workloads (B01, B02 and a
 90-day extension), verify at least 10 GiB of free space first. The test also
@@ -261,8 +271,12 @@ See `REPORT.md` for measurement boundaries, resource limits and limitations.
 - Per-observation protected-state persistence remains intentionally enabled.
   The measured application-level write amplification is substantial; these
   host measurements do not establish flash-wear suitability.
-- Each journal segment contains one entry, simplifying independent corruption
-  isolation at the cost of filesystem metadata and file-count overhead.
+- A segment may contain multiple independently framed blocks. Reclamation
+  deletes a segment only when every record in it is acknowledged; acknowledged
+  records sharing a segment with unacknowledged records remain physically
+  present but are not retransmitted. SY05 checks both one-record segments for
+  actual partial reclamation and a shared segment that remains until all its
+  records are acknowledged.
 - Receiver deduplication is in-memory and is not durable across restart.
 - The receiver is intentionally test-only: no authentication, TLS termination,
   production backend, or PostgreSQL persistence is provided.

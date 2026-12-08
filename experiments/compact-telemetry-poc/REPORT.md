@@ -1,6 +1,6 @@
 # Compact telemetry storage and synchronization report
 
-## Suite v2 — partial results, BLOCKED
+## Suite v2 — Stage 2 ready for PM review; overall POC incomplete
 
 ### Stage 1 remediation — PARTIAL
 
@@ -56,10 +56,10 @@ state. The evidence makes no claim that this cost is suitable for embedded
 flash; reservation remains a measured follow-up, not a final decision.
 
 The full J01–J16 results, test names, assertions and limitations are in
-`ACCEPTANCE.md`. Overall suite v2 remains **BLOCKED**; S03, S05, S06 and S07
-remain PARTIAL and Issue #13 is not declared complete.
+`ACCEPTANCE.md`. Historical S03, S05, S06 and S07 remain PARTIAL and Issue
+#13 is not declared complete; Stage 2 now passes its revised acceptance scope.
 
-### Stage 1 targeted completion — PASS; overall POC remains BLOCKED
+### Stage 1 targeted completion — PASS; overall POC incomplete
 
 The approved Stage 1 scope now passes all J01–J16 scenarios at the host
 validation level. WP1 adds deterministic protected-state, telemetry, segment,
@@ -95,8 +95,60 @@ is a no-op; no shared-host disk was filled. Process termination does not
 establish hardware power-loss durability.
 
 Stage 1 completion does not promote authoritative S01–S12 or complete Issue
-#13. S03, S05, S06, and S07 remain PARTIAL; Stages 2–4 remain deferred. The
-overall POC therefore remains **BLOCKED**.
+#13. Historical S03, S05, S06, and S07 statuses remain PARTIAL and unchanged.
+Stage 2 is ready for PM review; Stages 3–4 are deferred, so the overall POC
+remains incomplete.
+
+### Stage 2 minimal synchronization — PASS; ready for PM review
+
+The Stage 2 implementation validates the revised HTTP synchronization
+hypothesis using the accepted `LocalJournal`, real local HTTP requests, and
+the test-only in-memory receiver. The local storage codec is
+`PackedColumnarCodec{Delta:true}`; grouped JSON is independently selected for
+the wire. Batches are sequential and bounded. The receiver reports accepted,
+rejected, and identity-conflicted sequences; the node persists each accepted
+record identity before it can reclaim storage.
+
+| Scenario | Test | Result |
+|---|---|---|
+| SY01 bounded upload, reconstruction, cross-codec | `TestSyncLocalJournalSY01NormalUploadAndCrossCodec` | PASS; five records across three metadata groups reconstructed exactly in three bounded HTTP requests |
+| SY02 offline accumulation | `TestSyncLocalJournalSY02OfflineAccumulation` | PASS; unavailable receiver produced no acknowledgements; five records remained within journal limits |
+| SY03 reconnect | `TestSyncLocalJournalSY03Reconnect` | PASS; four retained records synchronized after connectivity returned |
+| SY04 lost ACK, retry, and conflict | `TestSyncLocalJournalSY04LostAckRetryAndContentConflict` | PASS; receiver saw the same three-record payload twice but counted three logical records; modified content under an existing identity was listed in `conflicted_sequences` and rejected |
+| SY05 partial ACK | `TestSyncLocalJournalSY05PartialAcknowledgementReclamation` | PASS; two acknowledged one-record segments were reclaimed while the third record remained; a shared-segment subtest retained the whole mixed segment, skipped its ACKed records on retry, then reclaimed it after the final ACK |
+| SY06 restart recovery | `TestSyncLocalJournalSY06RestartRecovery` | PASS; injected interruption after durable ACK persistence and before removal recovered on restart; identity was stable, unacknowledged records resumed, and receiver ingestion remained idempotent |
+
+The persistent marker is 32 bytes: `ACK1`, little-endian uint64 sequence,
+16-byte UUID, and CRC-32/IEEE over the preceding 28 bytes. It is written to a
+temporary file, synchronized, renamed, and directory-synchronized before
+reclamation. The journal counts marker bytes in its logical storage inventory.
+Segments are reclaimed only when every record in that segment is acknowledged.
+SY05 tests both one-record segments and a shared segment. Successful ACKed
+one-record segments are physically reclaimed while the unacknowledged segment
+remains; in the shared-segment subtest ACKed records are skipped for
+retransmission but remain on disk until the entire segment is reclaimable.
+ACK-driven removal is not retention eviction and does not add a loss event;
+the existing Stage 1 priority/capacity eviction path and its loss ledger remain
+unchanged.
+
+The SY01–SY06 test command passed:
+`go test -count=1 -run '^TestSyncLocalJournalSY0[1-6]' -v .`.
+Required regressions passed in all four modules:
+`go test -count=1 ./...` and `go vet ./...` in
+`experiments/compact-telemetry-poc`,
+`experiments/closed-loop-simulation-poc`,
+`experiments/container-water-balance-poc`, and
+`experiments/virtual-device-poc`. Exact per-directory results are recorded in
+`results/v2/stage2/execution.txt`. Python and protobuf interoperability tests
+were not run because their code and contracts were not affected.
+
+Known limitations: receiver deduplication is process-lifetime only; host
+directory-sync semantics (including the Windows no-op) do not establish
+hardware power-loss durability; authentication, TLS, a production backend,
+background scheduling, fleet management, and Stage 3/4 work remain deferred.
+The experimental acknowledgement marker/reclamation extension does not alter
+the Stage 1 storage format or retention policy. Stage 2 is ready for PM review
+only; Issue #13 remains open and historical S01–S12 statuses are unchanged.
 
 #### Reproduction and regression checks
 
