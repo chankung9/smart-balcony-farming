@@ -238,7 +238,9 @@ func (s *BlockStore) AppendBlock(metadata Metadata, records []Record) error {
 			return fmt.Errorf("open block segment for append: %w", err)
 		}
 	}
-	writtenBytes, writeOps, err := writeSegmentFrameCount(s.file, envelope)
+	writtenBytes, writeOps, err := writeSegmentFrameCountAfterHeader(
+		s.file, envelope, func() error { return s.injectFault("after-block-frame-header") },
+	)
 	s.bytesWritten += writtenBytes
 	s.writeOps += writeOps
 	if err != nil {
@@ -286,6 +288,10 @@ func (s *BlockStore) Sync() error {
 	}
 	if s.file != nil {
 		s.syncOps++
+		if err := s.injectFault("before-block-sync"); err != nil {
+			s.failed = true
+			return fmt.Errorf("sync block segment: %w", err)
+		}
 		if err := s.file.Sync(); err != nil {
 			s.failed = true
 			return fmt.Errorf("sync block segment: %w", err)
@@ -636,9 +642,15 @@ func (s *BlockStore) scanSegmentMode(path string, visit func(Block) error, track
 
 func (s *BlockStore) syncAndClose() error {
 	s.syncOps++
-	syncErr := s.file.Sync()
+	syncErr := s.injectFault("before-block-sync")
+	if syncErr == nil {
+		syncErr = s.file.Sync()
+	}
 	if syncErr == nil && s.dirSyncPending {
-		syncErr = syncDirectory(s.dir)
+		syncErr = s.injectFault("before-segment-directory-sync")
+		if syncErr == nil {
+			syncErr = syncDirectory(s.dir)
+		}
 		if syncErr == nil {
 			s.dirSyncPending = false
 		}

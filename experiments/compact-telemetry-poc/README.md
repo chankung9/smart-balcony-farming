@@ -2,18 +2,20 @@
 
 ## Suite v2: incomplete block-store prototype
 
-The revised experiment is **BLOCKED**, not ready for PM review. R01–R06
-codecs and historical physical measurements are available. Stage 1 remediation
-adds bounded high-watermark recovery, compacted loss summaries, explicit
-steady/transient storage budgets, protected-state isolation, and deterministic
-write/synchronization fault injection. Stage 1 validation closure now passes
-J01 protected-state recovery and adds targeted write, quarantine, retention,
-and process-termination evidence. J03, J05, J09, J12, J13 and J14 remain
-partial, so the complete J01–J16 matrix is not closed. Acknowledgement/retry integration and schema
-lifecycle remain deferred. This prototype must not replace a production
-journal in an autonomous node.
-See [FORMAT_V2.md](./FORMAT_V2.md), [REPORT.md](./REPORT.md) and
-[ACCEPTANCE.md](./ACCEPTANCE.md) for exact boundaries and remaining work.
+The revised experiment remains **BLOCKED** and is not ready for final PM
+acceptance. Stage 1 host validation now passes all J01–J16 scenarios, including
+the storage-fault matrix, corruption matrix, and six required subprocess
+termination boundaries. This does not promote authoritative S01–S12 or
+complete Issue #13. Durable synchronization, schema lifecycle, and final
+benchmark work remain deferred. Historical physical evidence is preserved;
+the opt-in physical workloads were not rerun. This prototype must not replace
+a production journal in an autonomous node.
+
+See [FORMAT_V2.md](./FORMAT_V2.md) for format and sync boundaries,
+[ACCEPTANCE.md](./ACCEPTANCE.md) for J01–J16 and S01–S12 status, and
+[REPORT.md](./REPORT.md) for results. Reproducible targeted-completion
+evidence is under
+[results/v2/stage1/targeted-completion/](./results/v2/stage1/targeted-completion/).
 
 To run the bounded Stage 1 R06 physical journal workloads (B01, B02 and a
 90-day extension), verify at least 10 GiB of free space first. The test also

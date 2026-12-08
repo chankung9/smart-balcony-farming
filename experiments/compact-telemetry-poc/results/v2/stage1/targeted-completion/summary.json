@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "repository": "chankung9/smart-balcony-farming",
+  "branch": "feature/compact-telemetry-poc",
+  "starting_commit": "54fa64bd2a6cced6699826990eba48d743d80343",
+  "approved_main": "642d41b2457588a62a920acd2cdaedfeaa110ffe",
+  "environment": {
+    "os": "windows",
+    "architecture": "amd64",
+    "go_version": "go1.27.1",
+    "cgo_enabled": false,
+    "gcc_available": false
+  },
+  "work_packages": {
+    "WP1_storage_fault_injection": {
+      "status": "PASS",
+      "test_command": "go test -count=1 -run '^(TestLocalJournalProtectedStorageFaultMatrix|TestLocalJournalTelemetryStorageFaultMatrix|TestLocalJournalSegmentRotationCreationFailure|TestLocalJournalLossLedgerStorageFaultMatrix|TestLocalJournalRetentionPersistenceFaultMatrix|TestLocalJournalRecoveryStatePersistenceFailureIsIdempotent|TestLocalJournalRecoversAfterTemporaryStorageIsRestored|TestLocalJournalProtectedReferenceUpdateRecovery|TestLocalJournalRecoversInterruptedLossCompaction|TestLocalJournalRecoversSequenceAfterAbruptProcessExit)$' -v .",
+      "exit_code": 0,
+      "evidence": [
+        "FI-001 through FI-025 in coverage-matrix.md",
+        "local_journal_targeted_storage_test.go",
+        "local_journal_remediation_test.go"
+      ]
+    },
+    "WP2_corruption_matrix": {
+      "status": "PASS",
+      "test_command": "go test -count=1 -run '^(TestLocalJournalCorruptionMatrix|TestLocalJournalEnforcesQuarantineBudgetBeforeRename|TestLocalJournalQuarantinesMalformedSegmentAndContinues|TestLocalJournalIsolatesCorruptMiddleBlock|TestLocalJournalRecoversValidBlocksAfterIncompleteFinalFrame|TestLocalJournalTruncatesUnlocatableCorruptFrameHeader)$' -v .",
+      "exit_code": 0,
+      "corruption_cases_passed": 11,
+      "evidence": [
+        "CR-001 through CR-012 in coverage-matrix.md",
+        "local_journal_corruption_matrix_test.go",
+        "local_journal_validation_closure_test.go"
+      ]
+    },
+    "WP3_process_crash_harness": {
+      "status": "PASS",
+      "test_command": "go test -count=1 -run '^(TestLocalJournalCrashBoundaryHarness|TestLocalJournalAbruptTerminationAfterBlockSync|TestLocalJournalRecoversSequenceAfterAbruptProcessExit|TestLocalJournalCrashBoundaryChild|TestLocalJournalCrashChild)$' -v .",
+      "exit_code": 0,
+      "required_termination_boundaries_passed": 6,
+      "evidence": [
+        "PC-001 through PC-006 in coverage-matrix.md",
+        "local_journal_crash_harness_test.go",
+        "local_journal_validation_closure_test.go",
+        "local_journal_test.go"
+      ]
+    }
+  },
+  "regression_runs": [
+    {
+      "directory": "experiments/compact-telemetry-poc",
+      "command": "go test -count=1 -run '^TestLocalJournal' -v .",
+      "result": "PASS",
+      "exit_code": 0,
+      "notes": "Two opt-in physical evidence tests and the standalone crash worker skipped by design."
+    },
+    {
+      "directory": "experiments/compact-telemetry-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/compact-telemetry-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/closed-loop-simulation-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/closed-loop-simulation-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/container-water-balance-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/container-water-balance-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/virtual-device-poc",
+      "command": "go test -count=1 ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/virtual-device-poc",
+      "command": "go vet ./...",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "directory": "experiments/compact-telemetry-poc",
+      "command": "go test -race -count=1 -run '^TestLocalJournal' .",
+      "result": "BLOCKED BY ENVIRONMENT",
+      "exit_code": 2,
+      "reason": "Go reports -race requires cgo; CGO_ENABLED=0 and GCC is unavailable."
+    }
+  ],
+  "stage1_scenarios": [
+    { "id": "J01", "status": "PASS" },
+    { "id": "J02", "status": "PASS" },
+    { "id": "J03", "status": "PASS" },
+    { "id": "J04", "status": "PASS" },
+    { "id": "J05", "status": "PASS" },
+    { "id": "J06", "status": "PASS" },
+    { "id": "J07", "status": "PASS" },
+    { "id": "J08", "status": "PASS" },
+    { "id": "J09", "status": "PASS" },
+    { "id": "J10", "status": "PASS" },
+    { "id": "J11", "status": "PASS" },
+    { "id": "J12", "status": "PASS" },
+    { "id": "J13", "status": "PASS" },
+    { "id": "J14", "status": "PASS" },
+    { "id": "J15", "status": "PASS" },
+    { "id": "J16", "status": "PASS" }
+  ],
+  "overall_poc_status": "BLOCKED",
+  "authoritative_issue_13_complete": false,
+  "authoritative_S01_S12_statuses": {
+    "S01": "PARTIAL",
+    "S02": "PARTIAL",
+    "S03": "PARTIAL",
+    "S04": "PARTIAL",
+    "S05": "PARTIAL",
+    "S06": "PARTIAL",
+    "S07": "PARTIAL",
+    "S08": "PARTIAL",
+    "S09": "PARTIAL",
+    "S10": "PARTIAL",
+    "S11": "NOT RUN",
+    "S12": "PARTIAL"
+  },
+  "remediation_findings_preserved": ["F01", "F02", "F03", "F04"],
+  "confirmed_production_defects": [],
+  "limitations": [
+    "Windows directory synchronization is a no-op; its failure case is simulated at a control-flow seam.",
+    "ENOSPC-equivalent faults are deterministic injections; the shared host disk was not exhausted.",
+    "Process termination does not establish hardware power-loss durability or flash endurance.",
+    "The full physical benchmark matrix was not rerun; historical evidence remains unchanged.",
+    "Stage 2, Stage 3, and Stage 4 remain deferred."
+  ],
+  "reproducible_execution_evidence": "execution.txt"
+}

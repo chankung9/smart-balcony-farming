@@ -1,0 +1,82 @@
+Stage 1 targeted-completion execution evidence
+==============================================
+
+Repository: chankung9/smart-balcony-farming
+Branch: feature/compact-telemetry-poc
+Starting HEAD: 54fa64bd2a6cced6699826990eba48d743d80343
+Host: Windows/amd64
+Go: go1.27.1 windows/amd64
+CGO_ENABLED: 0
+GCC: unavailable (Get-Command gcc returned no executable)
+Working directory for POC commands:
+  experiments/compact-telemetry-poc
+
+Work package suites
+-------------------
+
+WP1:
+go test -count=1 -run '^(TestLocalJournalProtectedStorageFaultMatrix|TestLocalJournalTelemetryStorageFaultMatrix|TestLocalJournalSegmentRotationCreationFailure|TestLocalJournalLossLedgerStorageFaultMatrix|TestLocalJournalRetentionPersistenceFaultMatrix|TestLocalJournalRecoveryStatePersistenceFailureIsIdempotent|TestLocalJournalRecoversAfterTemporaryStorageIsRestored|TestLocalJournalProtectedReferenceUpdateRecovery|TestLocalJournalRecoversInterruptedLossCompaction|TestLocalJournalRecoversSequenceAfterAbruptProcessExit)$' -v .
+Result: PASS (exit 0)
+
+WP2:
+go test -count=1 -run '^(TestLocalJournalCorruptionMatrix|TestLocalJournalEnforcesQuarantineBudgetBeforeRename|TestLocalJournalQuarantinesMalformedSegmentAndContinues|TestLocalJournalIsolatesCorruptMiddleBlock|TestLocalJournalRecoversValidBlocksAfterIncompleteFinalFrame|TestLocalJournalTruncatesUnlocatableCorruptFrameHeader)$' -v .
+Result: PASS (exit 0); all 11 corruption-matrix subtests passed.
+
+WP3:
+go test -count=1 -run '^(TestLocalJournalCrashBoundaryHarness|TestLocalJournalAbruptTerminationAfterBlockSync|TestLocalJournalRecoversSequenceAfterAbruptProcessExit|TestLocalJournalCrashBoundaryChild|TestLocalJournalCrashChild)$' -v .
+Result: PASS (exit 0); all six required termination boundaries executed. The
+standalone child-worker test skipped outside its parent harness, as designed.
+
+Targeted Stage 1 journal regression
+-----------------------------------
+
+go test -count=1 -run '^TestLocalJournal' -v .
+Result: PASS (exit 0).
+Skipped by design: TestLocalJournalPhysicalStage1Evidence and
+TestLocalJournalPhysicalRetentionRemediationEvidence because their opt-in
+evidence environment variables were unset; TestLocalJournalCrashBoundaryChild
+is a parent-only worker and skipped when run standalone.
+
+Full Go tests and vet
+---------------------
+
+From experiments/compact-telemetry-poc:
+  go test -count=1 ./...  — PASS (exit 0)
+  go vet ./...            — PASS (exit 0)
+
+From experiments/closed-loop-simulation-poc:
+  go test -count=1 ./...  — PASS (exit 0)
+  go vet ./...            — PASS (exit 0)
+
+From experiments/container-water-balance-poc:
+  go test -count=1 ./...  — PASS (exit 0)
+  go vet ./...            — PASS (exit 0)
+
+From experiments/virtual-device-poc:
+  go test -count=1 ./...  — PASS (exit 0)
+  go vet ./...            — PASS (exit 0)
+
+Race detector
+-------------
+
+go test -race -count=1 -run '^TestLocalJournal' .
+Result: BLOCKED BY ENVIRONMENT (exit 2): "go: -race requires cgo; enable
+cgo by setting CGO_ENABLED=1". `go env CGO_ENABLED` returned `0`; GCC is
+unavailable. No compiler was installed and no system or CI settings were
+changed.
+
+Platform and scope notes
+------------------------
+
+- Windows directory synchronization is a no-op. The post-removal directory
+  sync fault case is injected at a control-flow seam and is simulated, not an
+  observed filesystem directory-sync failure.
+- All ENOSPC-equivalent cases use deterministic injected failures. The shared
+  host disk was not exhausted.
+- Abrupt process termination validates process recovery only; it is not
+  hardware power-loss or flash-endurance evidence.
+- Opt-in physical benchmark tests were not rerun. The changes add test seams
+  and tests without changing storage/codec behavior; historical physical
+  evidence is preserved.
+- Python adapter/protobuf interoperability tests were not rerun because no
+  Python adapter or protobuf implementation was changed.

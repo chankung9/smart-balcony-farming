@@ -33,6 +33,12 @@ func writeSegmentFrame(w io.Writer, payload []byte) error {
 }
 
 func writeSegmentFrameCount(w io.Writer, payload []byte) (int64, uint64, error) {
+	return writeSegmentFrameCountAfterHeader(w, payload, nil)
+}
+
+func writeSegmentFrameCountAfterHeader(
+	w io.Writer, payload []byte, afterHeader func() error,
+) (int64, uint64, error) {
 	if len(payload) == 0 || len(payload) > MaxPayloadBytes {
 		return 0, 0, fmt.Errorf("segment frame payload length outside supported bounds")
 	}
@@ -41,7 +47,7 @@ func writeSegmentFrameCount(w io.Writer, payload []byte) (int64, uint64, error) 
 	binary.LittleEndian.PutUint32(header[8:12], crc32.ChecksumIEEE(payload))
 	var bytesWritten int64
 	var writeOps uint64
-	for _, part := range [][]byte{header[:], payload} {
+	for partIndex, part := range [][]byte{header[:], payload} {
 		n, err := w.Write(part)
 		writeOps++
 		bytesWritten += int64(n)
@@ -50,6 +56,11 @@ func writeSegmentFrameCount(w io.Writer, payload []byte) (int64, uint64, error) 
 		}
 		if n != len(part) {
 			return bytesWritten, writeOps, fmt.Errorf("write segment frame: %w", io.ErrShortWrite)
+		}
+		if partIndex == 0 && afterHeader != nil {
+			if err := afterHeader(); err != nil {
+				return bytesWritten, writeOps, fmt.Errorf("write segment frame payload: %w", err)
+			}
 		}
 	}
 	return bytesWritten, writeOps, nil

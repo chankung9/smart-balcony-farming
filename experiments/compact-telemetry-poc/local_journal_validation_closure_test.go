@@ -1,16 +1,12 @@
 package telemetry
 
 import (
-	"bufio"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"hash/crc32"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -137,78 +133,7 @@ func TestLocalJournalIncompleteWriteHelpersFailExplicitly(t *testing.T) {
 }
 
 func TestLocalJournalAbruptTerminationAfterBlockSync(t *testing.T) {
-	const childMode = "TELEMETRY_CRASH_AFTER_BLOCK_SYNC"
-	if dir := os.Getenv(childMode); dir != "" {
-		limits := DefaultLocalJournalLimits()
-		limits.MaxBlockRecords = 1
-		limits.MaxBufferedRecords = 1
-		journal, err := OpenLocalJournal(dir, JSONLBlockCodec{}, limits)
-		if err != nil {
-			t.Fatal(err)
-		}
-		journal.faultHook = func(point string) error {
-			if point == "after-block-sync-before-protected-state" {
-				fmt.Fprintln(os.Stdout, "READY:after-block-sync-before-protected-state")
-				_, _ = io.Copy(io.Discard, os.Stdin)
-			}
-			return nil
-		}
-		records, _ := testDataset(t, 1)
-		if _, err := journal.Append(records[0].Observation, RetentionP3Routine); err != nil {
-			t.Fatal(err)
-		}
-		t.Fatal("child did not stop at the protected-state completion boundary")
-	}
-
-	dir := t.TempDir()
-	command := exec.Command(os.Args[0], "-test.run=^TestLocalJournalAbruptTerminationAfterBlockSync$")
-	command.Env = append(os.Environ(), childMode+"="+dir)
-	stdout, err := command.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdin, err := command.StdinPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := command.Start(); err != nil {
-		t.Fatal(err)
-	}
-	line, err := bufio.NewReader(stdout).ReadString('\n')
-	if err != nil || strings.TrimSpace(line) != "READY:after-block-sync-before-protected-state" {
-		_ = command.Process.Kill()
-		_ = command.Wait()
-		t.Fatalf("child did not reach the deterministic termination boundary: line=%q err=%v", line, err)
-	}
-	if err := command.Process.Kill(); err != nil {
-		_ = command.Wait()
-		t.Fatal(err)
-	}
-	if err := command.Wait(); err == nil {
-		t.Fatal("abruptly terminated child unexpectedly exited successfully")
-	}
-	_ = stdin.Close()
-
-	limits := DefaultLocalJournalLimits()
-	limits.MaxBlockRecords = 1
-	limits.MaxBufferedRecords = 1
-	recovered, err := OpenLocalJournal(dir, JSONLBlockCodec{}, limits)
-	if err != nil {
-		t.Fatalf("restart after child termination: %v", err)
-	}
-	defer recovered.Close()
-	retained := 0
-	if err := recovered.Scan(func(LocalJournalEntry) error {
-		retained++
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if retained != 1 || len(recovered.ProtectedState().Pending) != 0 ||
-		recovered.ProtectedState().NextSequence != 2 {
-		t.Fatalf("restart failed to reconcile synchronized block exactly once: retained=%d state=%+v",
-			retained, recovered.ProtectedState())
-	}
+	runLocalJournalCrashBoundary(t, "block-sync")
 }
 
 type incompleteWriterAt struct{}

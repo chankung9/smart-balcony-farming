@@ -59,52 +59,44 @@ The full J01–J16 results, test names, assertions and limitations are in
 `ACCEPTANCE.md`. Overall suite v2 remains **BLOCKED**; S03, S05, S06 and S07
 remain PARTIAL and Issue #13 is not declared complete.
 
-### Stage 1 validation closure — partial
+### Stage 1 targeted completion — PASS; overall POC remains BLOCKED
 
-The targeted closure added and ran protected-state recovery cases for missing
-or empty state, two invalid slots, conflicting identities, generation gaps,
-zero sequence watermarks, corrupt newest/older slots, and interrupted policy
-and configuration reference updates. A reproduced missing-state identity
-regeneration defect and unsafe fallback from a corrupt newest slot were fixed
-by failing closed when journal artifacts show prior initialization or when
-the invalid slot cannot be proven older. Failed protected-reference updates
-now require restart recovery.
+The approved Stage 1 scope now passes all J01–J16 scenarios at the host
+validation level. WP1 adds deterministic protected-state, telemetry, segment,
+loss-ledger, summary, capacity, and retention failure coverage. WP2 adds an
+11-case, table-driven corruption matrix that reaches semantic codec/schema
+checks with valid frame checksums and verifies quarantine limits, unaffected
+UUIDs, unknown-loss accounting, repeated restart, and safe continuation. WP3
+uses a barrier-based subprocess harness for allocation, pre-sync block write,
+post-sync/pre-protected completion, retention intent/removal, and loss-ledger
+compaction termination boundaries. The existing buffered-allocation child
+process test was also rerun.
 
-Additional fault tests cover incomplete writes, an injected
-ENOSPC-equivalent segment-creation failure followed by recovery, successful
-malformed-filename quarantine and continued operation, retention removal
-failures before removal and before directory synchronization, and one actual
-child-process termination after block sync but before protected completion.
-The directory-sync fault is simulated at the control-flow seam; this Windows
-environment does not perform directory synchronization. No shared disk was
-filled. The new status and exact test names are in `ACCEPTANCE.md`; a compact
-machine-readable run summary is
-`results/v2/stage1/validation-closure/summary.json`.
+The full assertion mapping, exact test names, fault conditions, outcomes, and
+per-scenario status are in `ACCEPTANCE.md` and
+`results/v2/stage1/targeted-completion/coverage-matrix.md`. Exact commands,
+exit results, skipped tests, environment, and platform limitations are in
+`results/v2/stage1/targeted-completion/execution.txt`; the machine-readable
+summary is `results/v2/stage1/targeted-completion/summary.json`.
 
-J01 now passes its protected-state recovery matrix. J03, J05, J09, J12, J13
-and J14 remain PARTIAL: the required subprocess boundary matrix, full storage
-failure matrix, and several segment corruption variants are not complete.
-The closure is therefore **BLOCKED**, not ready for Stage 1 review. The
-race-detector command was attempted and could not run: `go test -race
--count=1 -run '^TestLocalJournal' .` reported `-race requires cgo`,
-`go env CGO_ENABLED` returned `0`, and GCC was unavailable. No compiler was
-installed and no global toolchain settings were changed.
+The focused WP1, WP2, and WP3 commands passed. The full targeted journal suite,
+`go test -count=1 ./...`, and `go vet ./...` passed in the compact telemetry
+module and all three adjacent Go modules. Two opt-in physical tests were
+skipped because their evidence environment variables were unset; historical
+physical outputs were preserved and not rerun because storage behavior did
+not change. Python adapter/protobuf interoperability tests were not affected.
 
-The exact regression commands returned PASS:
+The race-detector attempt is **BLOCKED BY ENVIRONMENT**:
+`go test -race -count=1 -run '^TestLocalJournal' .` reports `-race requires
+cgo`; `go env CGO_ENABLED` is `0`, and GCC is unavailable. No compiler was
+installed and no system or CI settings were changed. The directory-sync fault
+is simulated at a control-flow seam because Windows directory synchronization
+is a no-op; no shared-host disk was filled. Process termination does not
+establish hardware power-loss durability.
 
-| Exact command | Directory | Result |
-|---|---|---|
-| `go test -count=1 ./...` | `experiments/compact-telemetry-poc` | PASS |
-| `go vet ./...` | `experiments/compact-telemetry-poc` | PASS |
-| `go test -count=1 -run '^TestLocalJournal' -v .` | `experiments/compact-telemetry-poc` | PASS; both opt-in physical tests skipped because their evidence variables were unset |
-| `go test -count=1 ./...` and `go vet ./...` | `experiments/closed-loop-simulation-poc` | PASS |
-| `go test -count=1 ./...` and `go vet ./...` | `experiments/container-water-balance-poc` | PASS |
-| `go test -count=1 ./...` and `go vet ./...` | `experiments/virtual-device-poc` | PASS |
-
-These are host-level Go results only. Python adapter/protobuf interoperability
-tests were not rerun because the journal-only changes did not affect those
-adapters or wire codecs. The earlier physical-retention measurements remain
-unchanged and were not rerun.
+Stage 1 completion does not promote authoritative S01–S12 or complete Issue
+#13. S03, S05, S06, and S07 remain PARTIAL; Stages 2–4 remain deferred. The
+overall POC therefore remains **BLOCKED**.
 
 #### Reproduction and regression checks
 
@@ -128,14 +120,14 @@ changes. The historical 156-case matrix remains intact and was not rerun.
 | `go test -count=1 ./...` | `experiments/compact-telemetry-poc` | PASS |
 | `go vet ./...` | `experiments/compact-telemetry-poc` | PASS |
 | `go test -count=1 -run '^TestLocalJournal' -v .` | `experiments/compact-telemetry-poc` | PASS; both opt-in physical tests skipped without their environment variables |
-| `go test -race -count=1 -run '^TestLocalJournal' .` | `experiments/compact-telemetry-poc` | NOT RUN — tool reported `-race requires cgo`; `go env CGO_ENABLED` returned `0`, and GCC was unavailable |
+| `go test -race -count=1 -run '^TestLocalJournal' .` | `experiments/compact-telemetry-poc` | BLOCKED BY ENVIRONMENT — tool reported `-race requires cgo`; `go env CGO_ENABLED` returned `0`, and GCC was unavailable |
 | `go test -count=1 ./...` | `experiments/closed-loop-simulation-poc` | PASS |
 | `go vet ./...` | `experiments/closed-loop-simulation-poc` | PASS |
 | `go test -count=1 ./...` | `experiments/container-water-balance-poc` | PASS |
 | `go vet ./...` | `experiments/container-water-balance-poc` | PASS |
 | `go test -count=1 ./...` | `experiments/virtual-device-poc` | PASS |
 | `go vet ./...` | `experiments/virtual-device-poc` | PASS |
-| `$env:TELEMETRY_V2_STAGE1_REMEDIATION_EVIDENCE='results\v2\stage1\remediation\physical-retention.json'; go test -count=1 -run '^TestLocalJournalPhysicalRetentionRemediationEvidence$' -v -timeout 15m .` | `experiments/compact-telemetry-poc` | PASS; five isolated workloads and restart/fidelity assertions; machine-readable evidence at `results/v2/stage1/remediation/physical-retention.json` |
+| `$env:TELEMETRY_V2_STAGE1_REMEDIATION_EVIDENCE='results\v2\stage1\remediation\physical-retention.json'; go test -count=1 -run '^TestLocalJournalPhysicalRetentionRemediationEvidence$' -v -timeout 15m .` | `experiments/compact-telemetry-poc` | Previously PASS; five isolated workloads and restart/fidelity assertions in the preserved historical JSON; not rerun for this assignment |
 
 All 26 historical datasets were physically written and scanned for all six
 candidate codecs using the bounded prototype store. The 156 per-case rows are

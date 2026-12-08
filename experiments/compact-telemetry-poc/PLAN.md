@@ -7,21 +7,22 @@ focused round trips, schema rejections and a 36-combination re-encoding fixture
 are tested. Stage 1 remediation replaces lifetime-sized recovery indexing
 with bounded reconciliation, compacts detailed loss history into a redundant
 aggregate summary, explicitly budgets retained/transient/quarantine/temporary
-logical bytes, and measures protected-state write amplification. The journal
-remains experimental. J01 protected-state recovery now passes the closure
-matrix; J03, J05, J09, J12, J13 and J14 remain partial. The complete J01–J16
-matrix and authoritative Issue #13 acceptance are not complete.
+logical bytes, and measures protected-state write amplification. Targeted
+completion closes all J01–J16 scenarios at the host-validation level through
+storage-fault, corruption, and process-crash matrices. The journal remains
+experimental; this Stage 1 result does not promote authoritative S01–S12 or
+complete Issue #13.
 
 The remediation suite exercises high and sparse sequence watermarks, repeated
 restart, dual-slot failure, compaction interruption, unresolved retention
 intents, protected-state isolation, and injected write/sync faults. Physical
 retention evidence covers R06 one-day, 30-day, 90-day and mixed-priority
-workloads, plus R01 30-day retention; detailed results and partial matrix
-statuses are recorded in `REPORT.md`, `ACCEPTANCE.md`, and
-`results/v2/stage1/validation-closure/summary.json`. The evidence does not
-establish hardware power-loss safety or flash endurance. WP08 remains
-unintegrated with the block store, and later synchronization/schema stages
-remain deferred.
+workloads, plus R01 30-day retention; that historical evidence was not rerun
+because journal behavior did not change. Current test evidence and J01–J16
+status are recorded in `REPORT.md`, `ACCEPTANCE.md`, and
+`results/v2/stage1/targeted-completion/`. The evidence does not establish
+hardware power-loss safety or flash endurance. Durable synchronization, schema
+lifecycle, and final benchmark stages remain deferred.
 
 See [FORMAT_V2.md](./FORMAT_V2.md) for the formats and sync boundaries and
 [ACCEPTANCE.md](./ACCEPTANCE.md) for revised scenario status. Suite v1

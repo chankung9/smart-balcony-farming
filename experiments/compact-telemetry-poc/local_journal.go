@@ -207,6 +207,12 @@ type LocalJournal struct {
 }
 
 func OpenLocalJournal(dir string, codec Codec, limits LocalJournalLimits) (*LocalJournal, error) {
+	return openLocalJournalWithFaultHook(dir, codec, limits, nil)
+}
+
+func openLocalJournalWithFaultHook(
+	dir string, codec Codec, limits LocalJournalLimits, faultHook func(string) error,
+) (*LocalJournal, error) {
 	if codec == nil || codec.Name() == "" || len(codec.Name()) > 255 {
 		return nil, fmt.Errorf("a named storage codec is required")
 	}
@@ -235,10 +241,11 @@ func OpenLocalJournal(dir string, codec Codec, limits LocalJournalLimits) (*Loca
 	}
 	journal := &LocalJournal{
 		dir: dir, codec: codec, limits: limits, protected: protected, ledger: ledger, summary: summary,
-		stores:  make(map[RetentionPriority]*BlockStore, 4),
-		buffers: make(map[RetentionPriority]*journalBuffer, 4),
+		stores: make(map[RetentionPriority]*BlockStore, 4), buffers: make(map[RetentionPriority]*journalBuffer, 4),
+		faultHook: faultHook,
 	}
 	protected.faultHook = journal.injectFault
+	summary.faultHook = journal.injectFault
 	fail := func(openErr error) (*LocalJournal, error) {
 		for _, store := range journal.stores {
 			_ = store.Close()
@@ -1645,6 +1652,7 @@ const (
 
 type protectedStateStore struct {
 	file         *os.File
+	writerAt     io.WriterAt
 	slotSize     int
 	slot         int
 	generation   uint64
@@ -1684,7 +1692,7 @@ func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateSt
 		_ = file.Close()
 		return nil, "", err
 	}
-	store := &protectedStateStore{file: file, slotSize: slotSize, maxPending: maxPending}
+	store := &protectedStateStore{file: file, writerAt: file, slotSize: slotSize, maxPending: maxPending}
 	if info.Size() == 0 {
 		if !created {
 			_ = file.Close()
@@ -1942,7 +1950,7 @@ func (s *protectedStateStore) writeSlot(slot int, generation uint64, state Prote
 			return err
 		}
 	}
-	bytesWritten, writeOps, err := writeAtFullCount(s.file, data, int64(slot*s.slotSize))
+	bytesWritten, writeOps, err := writeAtFullCount(s.writerAt, data, int64(slot*s.slotSize))
 	s.bytesWritten += uint64(bytesWritten)
 	s.writeOps += writeOps
 	if err != nil {
@@ -1950,6 +1958,9 @@ func (s *protectedStateStore) writeSlot(slot int, generation uint64, state Prote
 	}
 	if s.faultHook != nil {
 		if err := s.faultHook("after-protected-state-write-before-sync"); err != nil {
+			return err
+		}
+		if err := s.faultHook("before-protected-state-sync"); err != nil {
 			return err
 		}
 	}
@@ -2226,7 +2237,12 @@ func (l *lossLedger) Append(entry LossLedgerEntry, fault func(string) error) err
 			return err
 		}
 	}
-	writtenBytes, writeOps, err := writeSegmentFrameCount(l.file, payload)
+	writtenBytes, writeOps, err := writeSegmentFrameCountAfterHeader(l.file, payload, func() error {
+		if fault != nil {
+			return fault("after-loss-ledger-frame-header")
+		}
+		return nil
+	})
 	l.bytesWritten += writtenBytes
 	l.writeOps += writeOps
 	if err != nil {
@@ -2234,6 +2250,9 @@ func (l *lossLedger) Append(entry LossLedgerEntry, fault func(string) error) err
 	}
 	if fault != nil {
 		if err := fault("after-loss-ledger-write-before-sync"); err != nil {
+			return err
+		}
+		if err := fault("before-loss-ledger-sync"); err != nil {
 			return err
 		}
 	}

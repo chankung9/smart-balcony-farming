@@ -325,6 +325,8 @@ func TestLocalJournalLossLedgerContinuesPastOriginalBound(t *testing.T) {
 func TestLocalJournalRecoversInterruptedLossCompaction(t *testing.T) {
 	for _, faultPoint := range []string{
 		"before-loss-summary-commit",
+		"before-loss-summary-slot-write",
+		"before-loss-summary-sync",
 		"after-loss-summary-first-slot",
 		"after-loss-summary-commit",
 		"after-loss-ledger-truncate",
@@ -590,6 +592,7 @@ func TestLocalJournalProtectedStateFaultsDoNotExposeUnconfirmedIdentity(t *testi
 	for _, faultPoint := range []string{
 		"before-protected-state-write",
 		"after-protected-state-write-before-sync",
+		"before-protected-state-sync",
 		"after-protected-state-sync",
 	} {
 		t.Run(faultPoint, func(t *testing.T) {
@@ -636,7 +639,9 @@ func TestLocalJournalProtectedStateFaultsDoNotExposeUnconfirmedIdentity(t *testi
 func TestLocalJournalLossLedgerWriteFaultsRetainOneKnownOutcome(t *testing.T) {
 	for _, faultPoint := range []string{
 		"before-loss-ledger-write",
+		"after-loss-ledger-frame-header",
 		"after-loss-ledger-write-before-sync",
+		"before-loss-ledger-sync",
 		"after-loss-ledger-sync",
 	} {
 		t.Run(faultPoint, func(t *testing.T) {

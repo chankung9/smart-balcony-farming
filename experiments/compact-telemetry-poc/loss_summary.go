@@ -56,6 +56,7 @@ type lossSummaryStore struct {
 	writeOps     uint64
 	bytesWritten int64
 	syncOps      uint64
+	faultHook    func(string) error
 }
 
 func openLossSummary(dir string) (*lossSummaryStore, error) {
@@ -203,11 +204,21 @@ func (s *lossSummaryStore) writeSlot(slot int, generation uint64, summary LossLe
 	if err != nil {
 		return err
 	}
+	if s.faultHook != nil {
+		if err := s.faultHook("before-loss-summary-slot-write"); err != nil {
+			return err
+		}
+	}
 	bytesWritten, writeOps, err := writeAtFullCount(s.file, data, int64(slot*lossSummarySlotSize))
 	s.bytesWritten += bytesWritten
 	s.writeOps += writeOps
 	if err != nil {
 		return err
+	}
+	if s.faultHook != nil {
+		if err := s.faultHook("before-loss-summary-sync"); err != nil {
+			return err
+		}
 	}
 	s.syncOps++
 	if err := s.file.Sync(); err != nil {
