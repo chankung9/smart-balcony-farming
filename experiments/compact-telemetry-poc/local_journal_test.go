@@ -128,7 +128,7 @@ func TestLocalJournalRecoversInterruptedRetentionAfterDurableIncomingBlock(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, projectedBytes, _, _, err := journal.planEvictions(
+	_, projectedBytes, _, projectedLedger, err := journal.planEvictions(
 		RetentionP1Critical, frameBytes, rotate, stats, buffer.records,
 	)
 	if err != nil {
@@ -138,7 +138,8 @@ func TestLocalJournalRecoversInterruptedRetentionAfterDurableIncomingBlock(t *te
 		t.Fatalf("test data does not require eviction: current=%d frame=%d projected=%d",
 			stats.TotalBytes, frameBytes, projectedBytes)
 	}
-	journal.limits.MaxTotalBytes = projectedBytes
+	journal.limits.MaxTotalBytes = projectedBytes +
+		journal.limits.MaxLossLedgerBytes - projectedLedger
 
 	fault := errors.New("simulated termination after durable eviction intent")
 	journal.faultHook = func(point string) error {

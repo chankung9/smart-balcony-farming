@@ -4,20 +4,22 @@
 
 The six revised candidate codecs share a versioned metric dictionary; their
 focused round trips, schema rejections and a 36-combination re-encoding fixture
-are tested. The block store now supports a Stage 1 journal foundation with
-persistent device/sequence state, protected references, isolated priority
-lanes, a bounded loss ledger, retention intents and recovery reconciliation.
-The implementation remains experimental and Stage 1 evidence is incomplete.
+are tested. Stage 1 remediation replaces lifetime-sized recovery indexing
+with bounded reconciliation, compacts detailed loss history into a redundant
+aggregate summary, explicitly budgets retained/transient/quarantine/temporary
+logical bytes, and measures protected-state write amplification. The journal
+remains experimental; J01–J16 and authoritative Issue #13 acceptance are not
+complete.
 
-Stage 1 focused tests cover restart identity and retained IDs across R01–R06,
-an abruptly terminated buffered allocation, and recovery after an interrupted
-retention operation. Remaining Stage 1 work includes the full corruption and
-fault matrix, capacity-pressure physical evidence, bounded-memory measurements
-across journal sizes, and regression suites outside this module. Targeted
-R06 physical runs now cover B01, B02 and 90 days. WP08 remains
-unintegrated with the block store, and WP09–WP11 remain incomplete. The
-historical physical runner measures prototype segment files, not a complete
-journal including synchronization acknowledgements or schema lifecycle costs.
+The remediation suite exercises high and sparse sequence watermarks, repeated
+restart, dual-slot failure, compaction interruption, unresolved retention
+intents, protected-state isolation, and injected write/sync faults. Physical
+retention evidence covers R06 one-day, 30-day, 90-day and mixed-priority
+workloads, plus R01 30-day retention; detailed results and partial matrix
+statuses are recorded in `REPORT.md` and `ACCEPTANCE.md`. The evidence does not
+establish hardware power-loss safety or flash endurance. WP08 remains
+unintegrated with the block store, and later synchronization/schema stages
+remain deferred.
 
 See [FORMAT_V2.md](./FORMAT_V2.md) for the formats and sync boundaries and
 [ACCEPTANCE.md](./ACCEPTANCE.md) for revised scenario status. Suite v1
@@ -65,18 +67,23 @@ Host-only measurements are not extrapolated to ESP32 performance.
 
 ## Fault and delivery boundaries
 
-The node state file is atomically replaced and file-synced before an allocated
-sequence can be enqueued. A failed enqueue may therefore leave a detectable
-sequence gap but cannot reuse an allocated sequence. Each telemetry entry is
-written to its own segment with a length, CRC-32, payload, and file sync. A
-partial or corrupt segment is isolated and reported; later segments are still
-recoverable. Retention chooses lower priority first, then oldest sequence.
-Device identity and sequence state live outside the evictable journal.
+The protected dual-slot state is file-synchronized before an allocated
+identity is exposed. A failed enqueue can leave a bounded, explicitly
+reconciled allocation outcome; sequence numbers are never reused. Each
+telemetry block is framed and synchronized before the caller receives durable
+confirmation. Retention chooses lower priority first, then oldest sequence,
+and does not evict equal- or higher-priority telemetry to admit an incoming
+record. Device identity, sequence state and policy/configuration references
+live outside the evictable telemetry lanes.
 
-Receiver acceptance is in-memory. The node only persists an acknowledgement
-marker after receiving an explicit record-level acknowledgement; cleanup follows
-the marker write. Lost acknowledgements lead to safe retries using unchanged
-record identities. Re-encoding or regrouping does not alter record identity.
+Loss detail is bounded by the configured ledger limit. Compaction persists
+exact lifetime aggregate counts by category and priority in a CRC-protected
+dual-slot summary before truncating compacted detail. At most 64 sequence
+ranges are retained; old exact UUID lists are unavailable after compaction.
+Unresolved retention intents are never compacted and can force a fail-closed
+result. Receiver acceptance remains in-memory. Durable synchronization
+acknowledgements, retry integration, and acknowledgement-driven cleanup are
+deferred.
 
 ## Deferred and bounded validation
 

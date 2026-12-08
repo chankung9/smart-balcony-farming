@@ -56,6 +56,9 @@ type LocalJournalLimits struct {
 	MaxProtectedStateBytes int
 	MaxLossLedgerBytes     int64
 	MaxRecoveryIndexBytes  int
+	MaxQuarantineBytes     int64
+	MaxQuarantineFiles     int
+	MaxTemporaryBytes      int64
 }
 
 func DefaultLocalJournalLimits() LocalJournalLimits {
@@ -69,6 +72,9 @@ func DefaultLocalJournalLimits() LocalJournalLimits {
 		MaxProtectedStateBytes: 64 << 10,
 		MaxLossLedgerBytes:     4 << 20,
 		MaxRecoveryIndexBytes:  1 << 20,
+		MaxQuarantineBytes:     4 << 20,
+		MaxQuarantineFiles:     64,
+		MaxTemporaryBytes:      1 << 20,
 	}
 }
 
@@ -97,6 +103,7 @@ type LostRecordIdentity struct {
 
 type LossLedgerEntry struct {
 	ID               string               `json:"id"`
+	Epoch            uint64               `json:"epoch,omitempty"`
 	Kind             string               `json:"kind"`
 	Reason           string               `json:"reason"`
 	Priority         RetentionPriority    `json:"priority,omitempty"`
@@ -113,6 +120,7 @@ type LossLedgerEntry struct {
 	Records          []LostRecordIdentity `json:"records,omitempty"`
 	IncomingRecords  []LostRecordIdentity `json:"incoming_records,omitempty"`
 	Ranges           []LossRange          `json:"sequence_ranges,omitempty"`
+	Summary          *LossLedgerSummary   `json:"summary,omitempty"`
 }
 
 type AppendState string
@@ -130,18 +138,45 @@ type LocalAppendResult struct {
 }
 
 type LocalJournalStats struct {
-	RetainedRecords     uint64 `json:"retained_records"`
-	BufferedRecords     int    `json:"buffered_records"`
-	EvictedRecords      uint64 `json:"evicted_records"`
-	RejectedRecords     uint64 `json:"rejected_records"`
-	UnclassifiedLosses  uint64 `json:"unclassified_losses"`
-	TelemetryBytes      int64  `json:"telemetry_bytes"`
-	ProtectedStateBytes int64  `json:"protected_state_bytes"`
-	LossLedgerBytes     int64  `json:"loss_ledger_bytes"`
-	QuarantineBytes     int64  `json:"quarantine_bytes"`
-	TotalBytes          int64  `json:"total_bytes"`
-	TransientLimitBytes int64  `json:"transient_limit_bytes"`
-	SegmentCount        int    `json:"segment_count"`
+	RetainedRecords              uint64            `json:"retained_records"`
+	BufferedRecords              int               `json:"buffered_records"`
+	EvictedRecords               uint64            `json:"evicted_records"`
+	RejectedRecords              uint64            `json:"rejected_records"`
+	UnclassifiedLosses           uint64            `json:"unclassified_losses"`
+	TelemetryBytes               int64             `json:"telemetry_bytes"`
+	ProtectedStateBytes          int64             `json:"protected_state_bytes"`
+	LossLedgerBytes              int64             `json:"loss_ledger_bytes"`
+	LossSummaryBytes             int64             `json:"loss_summary_bytes"`
+	QuarantineBytes              int64             `json:"quarantine_bytes"`
+	QuarantineFiles              int               `json:"quarantine_files"`
+	TemporaryBytes               int64             `json:"temporary_bytes"`
+	TotalBytes                   int64             `json:"total_bytes"`
+	TransientLimitBytes          int64             `json:"transient_limit_bytes"`
+	MaxObservedTransientBytes    int64             `json:"max_observed_transient_bytes"`
+	SegmentCount                 int               `json:"segment_count"`
+	ProtectedStateWriteOps       uint64            `json:"protected_state_write_ops"`
+	ProtectedStateBytesWritten   uint64            `json:"protected_state_bytes_written"`
+	ProtectedStateSyncOps        uint64            `json:"protected_state_sync_ops"`
+	TelemetryWriteOps            uint64            `json:"telemetry_write_ops"`
+	TelemetryBytesWritten        int64             `json:"telemetry_bytes_written"`
+	TelemetrySyncOps             uint64            `json:"telemetry_sync_ops"`
+	PayloadBytesWritten          int64             `json:"payload_bytes_written"`
+	FrameBytesWritten            int64             `json:"frame_bytes_written"`
+	CodecIDBytesWritten          int64             `json:"codec_id_bytes_written"`
+	LossLedgerWriteOps           uint64            `json:"loss_ledger_write_ops"`
+	LossLedgerBytesWritten       int64             `json:"loss_ledger_bytes_written"`
+	LossLedgerSyncOps            uint64            `json:"loss_ledger_sync_ops"`
+	LossSummaryWriteOps          uint64            `json:"loss_summary_write_ops"`
+	LossSummaryBytesWritten      int64             `json:"loss_summary_bytes_written"`
+	LossSummarySyncOps           uint64            `json:"loss_summary_sync_ops"`
+	TotalApplicationWriteOps     uint64            `json:"total_application_write_ops"`
+	TotalApplicationBytesWritten int64             `json:"total_application_bytes_written"`
+	TotalApplicationSyncOps      uint64            `json:"total_application_sync_ops"`
+	CompactedLossEntries         uint64            `json:"compacted_loss_entries"`
+	CompactedIdentityReferences  uint64            `json:"compacted_identity_references"`
+	CompactedKnownLostRecords    uint64            `json:"compacted_known_lost_records"`
+	CompactedUnknownOutcomes     uint64            `json:"compacted_unknown_outcomes"`
+	LossSummary                  LossLedgerSummary `json:"loss_summary"`
 }
 
 type LocalJournalEntry struct {
@@ -155,16 +190,18 @@ type journalBuffer struct {
 }
 
 type LocalJournal struct {
-	mu        sync.Mutex
-	dir       string
-	codec     Codec
-	limits    LocalJournalLimits
-	protected *protectedStateStore
-	ledger    *lossLedger
-	stores    map[RetentionPriority]*BlockStore
-	buffers   map[RetentionPriority]*journalBuffer
-	failed    bool
-	closed    bool
+	mu                   sync.Mutex
+	dir                  string
+	codec                Codec
+	limits               LocalJournalLimits
+	protected            *protectedStateStore
+	ledger               *lossLedger
+	summary              *lossSummaryStore
+	stores               map[RetentionPriority]*BlockStore
+	buffers              map[RetentionPriority]*journalBuffer
+	failed               bool
+	closed               bool
+	maxTransientObserved int64
 
 	faultHook func(string) error
 }
@@ -183,23 +220,44 @@ func OpenLocalJournal(dir string, codec Codec, limits LocalJournalLimits) (*Loca
 	if err != nil {
 		return nil, err
 	}
-	ledger, interruptedLedger, err := openLossLedger(filepath.Join(dir, "loss-ledger.ctj"), limits.MaxLossLedgerBytes)
+	summary, err := openLossSummary(dir)
 	if err != nil {
 		_ = protected.Close()
 		return nil, err
 	}
+	ledger, interruptedLedger, staleLedger, err := openLossLedger(
+		filepath.Join(dir, "loss-ledger.ctj"), limits.MaxLossLedgerBytes, summary.summary.Epoch,
+	)
+	if err != nil {
+		_ = summary.Close()
+		_ = protected.Close()
+		return nil, err
+	}
 	journal := &LocalJournal{
-		dir: dir, codec: codec, limits: limits, protected: protected, ledger: ledger,
+		dir: dir, codec: codec, limits: limits, protected: protected, ledger: ledger, summary: summary,
 		stores:  make(map[RetentionPriority]*BlockStore, 4),
 		buffers: make(map[RetentionPriority]*journalBuffer, 4),
 	}
+	protected.faultHook = journal.injectFault
 	fail := func(openErr error) (*LocalJournal, error) {
 		for _, store := range journal.stores {
 			_ = store.Close()
 		}
 		_ = journal.ledger.Close()
+		_ = journal.summary.Close()
 		_ = journal.protected.Close()
 		return nil, openErr
+	}
+	if err := journal.summary.EnsureRedundant(); err != nil {
+		return fail(fmt.Errorf("complete loss-summary redundancy: %w", err))
+	}
+	if staleLedger {
+		if err := journal.ledger.TruncateForEpoch(journal.summary.summary.Epoch); err != nil {
+			return fail(fmt.Errorf("complete interrupted loss-ledger compaction: %w", err))
+		}
+	}
+	if err := journal.ledger.Scan(func(LossLedgerEntry) error { return nil }); err != nil {
+		return fail(fmt.Errorf("validate persistent loss ledger: %w", err))
 	}
 	if protectionFault != "" {
 		if err := journal.addLoss(LossLedgerEntry{
@@ -271,6 +329,14 @@ func OpenLocalJournal(dir string, codec Codec, limits LocalJournalLimits) (*Loca
 		return fail(fmt.Errorf("recovered journal occupies %d bytes; transient ceiling is %d",
 			stats.TotalBytes, stats.TransientLimitBytes))
 	}
+	if stats.QuarantineBytes > limits.MaxQuarantineBytes ||
+		stats.QuarantineFiles > limits.MaxQuarantineFiles ||
+		stats.TemporaryBytes > limits.MaxTemporaryBytes {
+		return fail(fmt.Errorf("recovered quarantine or temporary storage exceeds configured limits"))
+	}
+	if stats.TotalBytes > journal.maxTransientObserved {
+		journal.maxTransientObserved = stats.TotalBytes
+	}
 	return journal, nil
 }
 
@@ -287,9 +353,13 @@ func validateLocalJournalLimits(limits LocalJournalLimits) error {
 		limits.MaxLossLedgerBytes < 1024 ||
 		limits.MaxLossLedgerBytes > 64<<20 ||
 		limits.MaxRecoveryIndexBytes < 1 || limits.MaxRecoveryIndexBytes > 64<<20 ||
+		limits.MaxQuarantineBytes < 0 || limits.MaxQuarantineBytes > 1<<30 ||
+		limits.MaxQuarantineFiles < 0 || limits.MaxQuarantineFiles > 4096 ||
+		limits.MaxTemporaryBytes < 0 || limits.MaxTemporaryBytes > 1<<30 ||
 		limits.MaxTotalBytes > 1<<50 ||
-		limits.MaxTotalBytes < int64(limits.MaxProtectedStateBytes*2)+limits.MaxLossLedgerBytes+segmentFrameHeaderBytes+2 {
-		return fmt.Errorf("local journal limits are invalid or cannot contain protected state, loss ledger and one frame")
+		limits.MaxTotalBytes < int64(limits.MaxProtectedStateBytes*2+2*lossSummarySlotSize)+
+			limits.MaxLossLedgerBytes+segmentFrameHeaderBytes+2 {
+		return fmt.Errorf("local journal limits are invalid or cannot contain protected state, loss summary, loss ledger and one frame")
 	}
 	return nil
 }
@@ -345,7 +415,7 @@ func (j *LocalJournal) Append(observation Observation, priority RetentionPriorit
 	}
 	if len(j.protected.State().Pending) >= j.limits.MaxBufferedRecords ||
 		len(buffer.records) >= j.limits.MaxBlockRecords {
-		if _, err := j.flushAll(); err != nil {
+		if err := j.flushPendingBeforeAppend(); err != nil {
 			return LocalAppendResult{}, fmt.Errorf("flush bounded allocation buffer: %w", err)
 		}
 		buffer = j.buffers[priority]
@@ -379,7 +449,7 @@ func (j *LocalJournal) Append(observation Observation, priority RetentionPriorit
 	next.Pending = append(next.Pending, AllocatedIdentity{Sequence: record.Sequence, ID: record.ID})
 	if err := j.protected.Update(next); err != nil {
 		j.failed = true
-		return LocalAppendResult{Record: record}, fmt.Errorf("persist allocated device sequence and identity: %w", err)
+		return LocalAppendResult{}, fmt.Errorf("persist allocated device sequence and identity: %w", err)
 	}
 	if encodeErr != nil {
 		buffer.metadata = candidateMetadata
@@ -427,6 +497,32 @@ func (j *LocalJournal) Append(observation Observation, priority RetentionPriorit
 		return LocalAppendResult{Record: record, State: AppendDurable}, nil
 	}
 	return LocalAppendResult{Record: record, State: AppendBuffered}, nil
+}
+
+func (j *LocalJournal) flushPendingBeforeAppend() error {
+	for attempt := 0; attempt <= len(allRetentionPriorities()); attempt++ {
+		if _, err := j.flushAll(); err != nil {
+			if j.failed || !strings.Contains(err.Error(), "capacity exceeded") {
+				return err
+			}
+			pending := false
+			for _, buffer := range j.buffers {
+				if len(buffer.records) > 0 {
+					pending = true
+					break
+				}
+			}
+			if !pending {
+				return nil
+			}
+			if attempt == len(allRetentionPriorities()) {
+				return err
+			}
+			continue
+		}
+		return nil
+	}
+	return fmt.Errorf("bounded allocation buffer could not be flushed")
 }
 
 func cloneObservation(observation Observation) Observation {
@@ -490,10 +586,41 @@ func (j *LocalJournal) flushPriority(priority RetentionPriority) ([]Record, erro
 		}
 		return nil, err
 	}
+	transientBytes := frameBytes
+	for _, plan := range plans {
+		intentBytes, err := encodedLossEntryBytes(plan.intent)
+		if err != nil {
+			return nil, err
+		}
+		completion, err := j.makeLossEntry(LossLedgerEntry{
+			Kind: "capacity_eviction_complete", OperationID: plan.intent.ID,
+			Reason:   "durable incoming block confirmed before eligible segment reclamation",
+			Priority: plan.priority, KnownLostRecords: uint64(len(plan.intent.Records)),
+		})
+		if err != nil {
+			return nil, err
+		}
+		completionBytes, err := encodedLossEntryBytes(completion)
+		if err != nil {
+			return nil, err
+		}
+		transientBytes += intentBytes + completionBytes
+	}
+	if err := j.ensureTransientCapacity(transientBytes); err != nil {
+		if rejectErr := j.rejectBuffered(priority, "transient storage budget cannot safely complete retention"); rejectErr != nil {
+			j.failed = true
+			return nil, errors.Join(err, rejectErr)
+		}
+		return nil, err
+	}
 	store := j.stores[priority]
 	if err := store.AppendBlock(buffer.metadata, buffer.records); err != nil {
 		j.failed = true
 		return nil, fmt.Errorf("write %s block: %w", priority, err)
+	}
+	if err := j.observeTransientUsage(); err != nil {
+		j.failed = true
+		return nil, fmt.Errorf("account transient storage after block write: %w", err)
 	}
 	if err := j.injectFault("after-block-write-before-sync"); err != nil {
 		j.failed = true
@@ -543,7 +670,7 @@ func (j *LocalJournal) flushPriority(priority RetentionPriority) ([]Record, erro
 		if err := j.addLoss(LossLedgerEntry{
 			Kind: "capacity_eviction_complete", OperationID: plan.intent.ID,
 			Reason:   "durable incoming block confirmed before eligible segment reclamation",
-			Priority: plan.priority,
+			Priority: plan.priority, KnownLostRecords: uint64(len(plan.intent.Records)),
 		}); err != nil {
 			j.failed = true
 			return nil, fmt.Errorf("persist completed retention eviction: %w", err)
@@ -611,20 +738,42 @@ func (j *LocalJournal) makeCapacity(priority RetentionPriority, frameBytes int64
 	if rotate {
 		segments++
 	}
-	if total <= j.limits.MaxTotalBytes && segments <= j.limits.MaxSegments {
+	if total <= j.steadyCapacity(stats.LossLedgerBytes) && segments <= j.limits.MaxSegments {
 		return nil, nil
 	}
-	plans, projectedBytes, projectedSegments, projectedLedger, err := j.planEvictions(
-		priority, frameBytes, rotate, stats, j.buffers[priority].records,
-	)
-	if err != nil {
-		return nil, err
+	var plans []evictionPlan
+	var projectedBytes int64
+	var projectedSegments int
+	var projectedLedger int64
+	for attempt := 0; attempt < 2; attempt++ {
+		plans, projectedBytes, projectedSegments, projectedLedger, err = j.planEvictions(
+			priority, frameBytes, rotate, stats, j.buffers[priority].records,
+		)
+		if err != nil {
+			return nil, err
+		}
+		if projectedLedger <= j.limits.MaxLossLedgerBytes {
+			break
+		}
+		if attempt == 1 {
+			return nil, fmt.Errorf("capacity exceeded and required retention evidence cannot fit the loss ledger")
+		}
+		if err := j.compactLossLedger(); err != nil {
+			return nil, fmt.Errorf("compact loss history before retention planning: %w", err)
+		}
+		stats, err = j.statsLocked()
+		if err != nil {
+			return nil, err
+		}
 	}
-	if projectedBytes > j.limits.MaxTotalBytes || projectedSegments > j.limits.MaxSegments ||
-		projectedLedger > j.limits.MaxLossLedgerBytes {
+	if projectedBytes > j.steadyCapacity(projectedLedger) || projectedSegments > j.limits.MaxSegments {
 		return nil, fmt.Errorf("capacity exceeded and no eligible lower-priority segment can be safely reclaimed")
 	}
 	return plans, nil
+}
+
+func (j *LocalJournal) steadyCapacity(ledgerBytes int64) int64 {
+	return j.limits.MaxTotalBytes - j.limits.MaxLossLedgerBytes + ledgerBytes
 }
 
 type evictionPlan struct {
@@ -690,7 +839,7 @@ func (j *LocalJournal) planEvictions(priority RetentionPriority, frameBytes int6
 			projectedBytes += intentBytes + completionBytes - size
 			projectedLedger += intentBytes + completionBytes
 			projectedSegments--
-			if projectedBytes <= j.limits.MaxTotalBytes && projectedSegments <= j.limits.MaxSegments &&
+			if projectedBytes <= j.steadyCapacity(projectedLedger) && projectedSegments <= j.limits.MaxSegments &&
 				projectedLedger <= j.limits.MaxLossLedgerBytes {
 				return plans, projectedBytes, projectedSegments, projectedLedger, nil
 			}
@@ -783,6 +932,19 @@ func (j *LocalJournal) LossEvents(visit func(LossLedgerEntry) error) error {
 	if err := j.checkOpen(); err != nil {
 		return err
 	}
+	summary := j.summary.Snapshot()
+	if summary.CompactedEntries > 0 {
+		if err := visit(LossLedgerEntry{
+			ID: "historical-summary", Kind: "historical_loss_summary",
+			Reason:           "older detail was compacted; aggregate counts are exact, while listed sequence ranges may be bounded",
+			KnownLostRecords: summary.KnownLostRecords, UnknownCount: summary.UnknownOutcomeEvents > 0,
+			UnknownIdentity: summary.CompactedIdentityReferences > 0,
+			Ranges:          append([]LossRange(nil), summary.SequenceRanges...),
+			Summary:         &summary,
+		}); err != nil {
+			return err
+		}
+	}
 	return j.ledger.Scan(visit)
 }
 
@@ -801,41 +963,103 @@ func (j *LocalJournal) statsLocked() (LocalJournalStats, error) {
 	if err != nil {
 		return LocalJournalStats{}, fmt.Errorf("stat loss ledger for resource accounting: %w", err)
 	}
+	summaryBytes, err := j.summary.StoredBytes()
+	if err != nil {
+		return LocalJournalStats{}, fmt.Errorf("stat loss summary for resource accounting: %w", err)
+	}
+	summary := j.summary.Snapshot()
 	stats := LocalJournalStats{
-		BufferedRecords:     len(j.protected.State().Pending),
-		ProtectedStateBytes: protectedBytes,
-		LossLedgerBytes:     ledgerBytes,
+		BufferedRecords:             len(j.protected.State().Pending),
+		ProtectedStateBytes:         protectedBytes,
+		LossLedgerBytes:             ledgerBytes,
+		LossSummaryBytes:            summaryBytes,
+		CompactedLossEntries:        summary.CompactedEntries,
+		CompactedIdentityReferences: summary.CompactedIdentityReferences,
+		CompactedKnownLostRecords:   summary.KnownLostRecords,
+		CompactedUnknownOutcomes:    summary.UnknownOutcomeEvents,
+		LossSummary:                 summary,
+		MaxObservedTransientBytes:   j.maxTransientObserved,
+		ProtectedStateWriteOps:      j.protected.writeOps,
+		ProtectedStateBytesWritten:  j.protected.bytesWritten,
+		ProtectedStateSyncOps:       j.protected.syncOps,
+		LossLedgerWriteOps:          j.ledger.writeOps,
+		LossLedgerBytesWritten:      j.ledger.bytesWritten,
+		LossLedgerSyncOps:           j.ledger.syncOps,
+		LossSummaryWriteOps:         j.summary.writeOps,
+		LossSummaryBytesWritten:     j.summary.bytesWritten,
+		LossSummarySyncOps:          j.summary.syncOps,
 	}
 	for _, store := range j.stores {
 		storeStats := store.Stats()
+		writeStats := store.ApplicationWriteStats()
 		stats.RetainedRecords += storeStats.Observations
-		stats.TelemetryBytes += storeStats.StoredBytes
-		stats.SegmentCount += storeStats.Segments
+		stats.TelemetryWriteOps += writeStats.WriteOps
+		stats.TelemetryBytesWritten += writeStats.BytesWritten
+		stats.TelemetrySyncOps += writeStats.SyncOps
+		stats.PayloadBytesWritten += writeStats.PayloadBytesWritten
+		stats.FrameBytesWritten += writeStats.FrameBytesWritten
+		stats.CodecIDBytesWritten += writeStats.CodecIDBytesWritten
 	}
+	stats.TotalApplicationWriteOps = stats.ProtectedStateWriteOps + stats.TelemetryWriteOps +
+		stats.LossLedgerWriteOps + stats.LossSummaryWriteOps
+	stats.TotalApplicationBytesWritten = int64(stats.ProtectedStateBytesWritten) +
+		stats.TelemetryBytesWritten + stats.LossLedgerBytesWritten + stats.LossSummaryBytesWritten
+	stats.TotalApplicationSyncOps = stats.ProtectedStateSyncOps + stats.TelemetrySyncOps +
+		stats.LossLedgerSyncOps + stats.LossSummarySyncOps
 	entries, err := os.ReadDir(j.dir)
 	if err != nil {
 		return stats, fmt.Errorf("read journal directory for resource accounting: %w", err)
 	}
-	for _, lane := range entries {
-		if !lane.IsDir() || !strings.HasPrefix(lane.Name(), "telemetry-") {
-			continue
-		}
-		files, err := os.ReadDir(filepath.Join(j.dir, lane.Name()))
-		if err != nil {
-			return stats, fmt.Errorf("read quarantine inventory: %w", err)
-		}
-		for _, file := range files {
-			if strings.HasPrefix(file.Name(), "quarantine-") {
+	for _, entry := range entries {
+		if entry.IsDir() {
+			if !strings.HasPrefix(entry.Name(), "telemetry-") {
+				continue
+			}
+			lanePath := filepath.Join(j.dir, entry.Name())
+			files, err := os.ReadDir(lanePath)
+			if err != nil {
+				return stats, fmt.Errorf("read journal lane inventory: %w", err)
+			}
+			for _, file := range files {
 				info, err := file.Info()
 				if err != nil {
 					return stats, err
 				}
-				stats.QuarantineBytes += info.Size()
+				if !info.Mode().IsRegular() {
+					return stats, fmt.Errorf("journal lane contains a non-regular file %q", filepath.Join(lanePath, file.Name()))
+				}
+				switch {
+				case strings.HasPrefix(file.Name(), "quarantine-"):
+					stats.QuarantineBytes += info.Size()
+					stats.QuarantineFiles++
+				case strings.HasPrefix(file.Name(), "block-segment-"):
+					stats.TelemetryBytes += info.Size()
+					stats.SegmentCount++
+				default:
+					stats.TemporaryBytes += info.Size()
+				}
 			}
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return stats, err
+		}
+		if !info.Mode().IsRegular() {
+			return stats, fmt.Errorf("journal root contains a non-regular entry %q", filepath.Join(j.dir, entry.Name()))
+		}
+		switch entry.Name() {
+		case "protected-state.bin", "loss-ledger.ctj", "loss-summary.bin":
+		default:
+			stats.TemporaryBytes += info.Size()
 		}
 	}
-	stats.TotalBytes = stats.TelemetryBytes + stats.ProtectedStateBytes + stats.LossLedgerBytes + stats.QuarantineBytes
+	stats.TotalBytes = stats.TelemetryBytes + stats.ProtectedStateBytes + stats.LossLedgerBytes +
+		stats.LossSummaryBytes + stats.QuarantineBytes + stats.TemporaryBytes
 	stats.TransientLimitBytes = j.limits.MaxTotalBytes + j.limits.MaxSegmentBytes + j.limits.MaxLossLedgerBytes
+	stats.EvictedRecords = sumLossCounts(summary, lossCategoryEvicted)
+	stats.RejectedRecords = sumLossCounts(summary, lossCategoryRejected)
+	stats.UnclassifiedLosses = summary.UnknownOutcomeEvents
 	err = j.ledger.Scan(func(entry LossLedgerEntry) error {
 		switch entry.Kind {
 		case "capacity_eviction_complete":
@@ -854,7 +1078,19 @@ func (j *LocalJournal) statsLocked() (LocalJournalStats, error) {
 	return stats, nil
 }
 
+func (j *LocalJournal) observeTransientUsage() error {
+	stats, err := j.statsLocked()
+	if err != nil {
+		return err
+	}
+	if stats.TotalBytes > j.maxTransientObserved {
+		j.maxTransientObserved = stats.TotalBytes
+	}
+	return nil
+}
+
 func (j *LocalJournal) makeLossEntry(entry LossLedgerEntry) (LossLedgerEntry, error) {
+	entry.Epoch = j.ledger.epoch
 	id, err := lossEntryID(entry)
 	if err != nil {
 		return entry, err
@@ -868,7 +1104,143 @@ func (j *LocalJournal) addLoss(entry LossLedgerEntry) error {
 	if err != nil {
 		return fmt.Errorf("encode loss ledger entry: %w", err)
 	}
-	return j.ledger.Append(complete)
+	exists, err := j.ledger.contains(complete.ID)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
+	frameBytes, err := encodedLossEntryBytes(complete)
+	if err != nil {
+		return err
+	}
+	ledgerBytes, err := j.ledger.StoredBytes()
+	if err != nil {
+		return err
+	}
+	if frameBytes > j.limits.MaxLossLedgerBytes-ledgerBytes {
+		if entry.Kind == "capacity_eviction_intent" || entry.Kind == "capacity_eviction_complete" {
+			return fmt.Errorf("persistent loss ledger is full while retention state must remain detailed")
+		}
+		if err := j.compactLossLedger(); err != nil {
+			j.failed = true
+			return fmt.Errorf("compact persistent loss history before append: %w", err)
+		}
+		complete, err = j.makeLossEntry(entry)
+		if err != nil {
+			return err
+		}
+		frameBytes, err = encodedLossEntryBytes(complete)
+		if err != nil {
+			return err
+		}
+		ledgerBytes, err = j.ledger.StoredBytes()
+		if err != nil {
+			return err
+		}
+		if frameBytes > j.limits.MaxLossLedgerBytes-ledgerBytes {
+			return fmt.Errorf("loss event exceeds the available ledger capacity after compaction")
+		}
+	}
+	if err := j.ensureTransientCapacity(frameBytes); err != nil {
+		if entry.Kind == "capacity_eviction_intent" || entry.Kind == "capacity_eviction_complete" {
+			return err
+		}
+		if err := j.compactLossLedger(); err != nil {
+			j.failed = true
+			return fmt.Errorf("compact loss history before transient-budget append: %w", err)
+		}
+		complete, err = j.makeLossEntry(entry)
+		if err != nil {
+			return err
+		}
+		frameBytes, err = encodedLossEntryBytes(complete)
+		if err != nil {
+			return err
+		}
+		if err := j.ensureTransientCapacity(frameBytes); err != nil {
+			return err
+		}
+	}
+	if err := j.ledger.Append(complete, j.injectFault); err != nil {
+		j.failed = true
+		return err
+	}
+	return j.observeTransientUsage()
+}
+
+func (j *LocalJournal) ensureTransientCapacity(additional int64) error {
+	if additional < 0 {
+		return fmt.Errorf("transient storage reservation cannot be negative")
+	}
+	stats, err := j.statsLocked()
+	if err != nil {
+		return err
+	}
+	if additional > stats.TransientLimitBytes || stats.TotalBytes > stats.TransientLimitBytes-additional {
+		return fmt.Errorf("operation requires %d transient bytes with %d of %d already in use",
+			additional, stats.TotalBytes, stats.TransientLimitBytes)
+	}
+	return nil
+}
+
+func sumLossCounts(summary LossLedgerSummary, category lossCategory) uint64 {
+	var total uint64
+	for priority := range summary.KnownLostByCategoryPriority[category] {
+		total += summary.KnownLostByCategoryPriority[category][priority]
+	}
+	return total
+}
+
+func (j *LocalJournal) compactLossLedger() error {
+	summary := j.summary.Snapshot()
+	unresolved := make(map[string]bool)
+	entries := uint64(0)
+	if err := j.ledger.Scan(func(entry LossLedgerEntry) error {
+		entries++
+		switch entry.Kind {
+		case "capacity_eviction_intent":
+			unresolved[entry.ID] = true
+		case "capacity_eviction_complete", "capacity_eviction_cancelled":
+			delete(unresolved, entry.OperationID)
+		}
+		aggregateLossEntry(&summary, entry)
+		return nil
+	}); err != nil {
+		return err
+	}
+	if entries == 0 {
+		return nil
+	}
+	for _, pending := range unresolved {
+		if pending {
+			return fmt.Errorf("cannot compact loss history while retention intents are unresolved")
+		}
+	}
+	if summary.Epoch == math.MaxUint64 || summary.Compactions == math.MaxUint64 {
+		return fmt.Errorf("loss-summary epoch is exhausted")
+	}
+	summary.Epoch++
+	summary.Compactions++
+	if err := j.injectFault("before-loss-summary-commit"); err != nil {
+		return err
+	}
+	if err := j.summary.Commit(summary, func() error {
+		return j.injectFault("after-loss-summary-first-slot")
+	}); err != nil {
+		return fmt.Errorf("persist compacted loss summary: %w", err)
+	}
+	if err := j.injectFault("after-loss-summary-commit"); err != nil {
+		return err
+	}
+	if err := j.injectFault("before-loss-ledger-truncate"); err != nil {
+		return err
+	}
+	if err := j.ledger.TruncateForEpoch(summary.Epoch); err != nil {
+		return err
+	}
+	return j.injectFault("after-loss-ledger-truncate")
 }
 
 func (j *LocalJournal) replayEvictionIntents() error {
@@ -1016,6 +1388,18 @@ func (j *LocalJournal) quarantineInvalidSegmentNames(priority RetentionPriority,
 			return fmt.Errorf("invalid segment entry %q cannot be quarantined safely", entry.Name())
 		}
 		path := filepath.Join(laneDir, entry.Name())
+		info, err := entry.Info()
+		if err != nil {
+			return fmt.Errorf("inspect malformed segment before quarantine: %w", err)
+		}
+		stats, err := j.statsLocked()
+		if err != nil {
+			return err
+		}
+		if stats.QuarantineFiles >= j.limits.MaxQuarantineFiles ||
+			info.Size() > j.limits.MaxQuarantineBytes-stats.QuarantineBytes {
+			return fmt.Errorf("quarantine storage limit would be exceeded by %q", entry.Name())
+		}
 		digest, err := digestFile(path, j.limits.MaxSegmentBytes)
 		if err != nil {
 			return fmt.Errorf("inspect malformed segment name: %w", err)
@@ -1057,7 +1441,10 @@ func (j *LocalJournal) reconcileAllocationsAndGaps() error {
 				if record.Sequence > maximum {
 					maximum = record.Sequence
 				}
-				if allocated, ok := pending[record.ID]; ok && allocated.Sequence == record.Sequence {
+				if allocated, ok := pending[record.ID]; ok {
+					if allocated.Sequence != record.Sequence {
+						return fmt.Errorf("retained record identity has conflicting sequence")
+					}
 					delete(pending, record.ID)
 				}
 			}
@@ -1066,17 +1453,32 @@ func (j *LocalJournal) reconcileAllocationsAndGaps() error {
 			return err
 		}
 	}
-	if len(pending) > 0 {
-		if err := j.ledger.Scan(func(entry LossLedgerEntry) error {
-			for _, identity := range entry.Records {
-				if allocated, ok := pending[identity.ID]; ok && allocated.Sequence == identity.Sequence {
-					delete(pending, identity.ID)
-				}
+	if err := j.ledger.Scan(func(entry LossLedgerEntry) error {
+		for _, identity := range append(append([]LostRecordIdentity(nil), entry.Records...), entry.IncomingRecords...) {
+			if identity.Sequence == 0 {
+				return fmt.Errorf("loss ledger contains a zero sequence")
 			}
-			return nil
-		}); err != nil {
-			return fmt.Errorf("reconcile protected allocations against prior loss evidence: %w", err)
+			if identity.Sequence > maximum {
+				maximum = identity.Sequence
+			}
+			if allocated, ok := pending[identity.ID]; ok {
+				if allocated.Sequence != identity.Sequence {
+					return fmt.Errorf("loss identity has conflicting sequence")
+				}
+				delete(pending, identity.ID)
+			}
 		}
+		for _, sequenceRange := range entry.Ranges {
+			if sequenceRange.First == 0 || sequenceRange.Last < sequenceRange.First {
+				return fmt.Errorf("loss ledger contains an invalid sequence range")
+			}
+			if sequenceRange.Last > maximum {
+				maximum = sequenceRange.Last
+			}
+		}
+		return nil
+	}); err != nil {
+		return fmt.Errorf("validate loss evidence and reconcile protected allocations: %w", err)
 	}
 	if maximum == math.MaxUint64 {
 		return fmt.Errorf("retained sequence exhausts identity space")
@@ -1098,76 +1500,9 @@ func (j *LocalJournal) reconcileAllocationsAndGaps() error {
 			return fmt.Errorf("account interrupted buffered identities: %w", err)
 		}
 	}
-	lastAllocatedSequence := state.NextSequence - 1
-	maxRecoveryBits := uint64(j.limits.MaxRecoveryIndexBytes) * 8
-	if lastAllocatedSequence > maxRecoveryBits {
-		return fmt.Errorf("sequence recovery index requires more than %d bytes; configured bound is %d",
-			j.limits.MaxRecoveryIndexBytes, j.limits.MaxRecoveryIndexBytes)
-	}
 	state.Pending = nil
 	if err := j.protected.Update(state); err != nil {
 		return fmt.Errorf("persist recovered protected sequence and allocation state: %w", err)
-	}
-	indexBytes := (lastAllocatedSequence + 7) / 8
-	index := make([]byte, int(indexBytes))
-	setSequence := func(sequence uint64) error {
-		if sequence == 0 || sequence >= state.NextSequence {
-			return fmt.Errorf("sequence %d is outside persistent allocation high-water mark %d", sequence, state.NextSequence)
-		}
-		offset := sequence - 1
-		index[offset/8] |= byte(1 << (offset % 8))
-		return nil
-	}
-	for _, priority := range allRetentionPriorities() {
-		if err := j.stores[priority].ScanRecover(func(block Block) error {
-			for _, record := range block.Records {
-				if err := setSequence(record.Sequence); err != nil {
-					return err
-				}
-			}
-			return nil
-		}, nil); err != nil {
-			return err
-		}
-	}
-	if err := j.ledger.Scan(func(entry LossLedgerEntry) error {
-		for _, record := range entry.Records {
-			if err := setSequence(record.Sequence); err != nil {
-				return err
-			}
-		}
-		for _, sequenceRange := range entry.Ranges {
-			if sequenceRange.First == 0 || sequenceRange.Last < sequenceRange.First ||
-				sequenceRange.Last >= state.NextSequence {
-				return fmt.Errorf("loss ledger contains an invalid sequence range")
-			}
-			for sequence := sequenceRange.First; sequence <= sequenceRange.Last; sequence++ {
-				if err := setSequence(sequence); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	for sequence := uint64(1); sequence < state.NextSequence; {
-		if index[(sequence-1)/8]&(1<<((sequence-1)%8)) != 0 {
-			sequence++
-			continue
-		}
-		first := sequence
-		for sequence < state.NextSequence && index[(sequence-1)/8]&(1<<((sequence-1)%8)) == 0 {
-			sequence++
-		}
-		if err := j.addLoss(LossLedgerEntry{
-			Kind:            "interrupted_sequence_gap",
-			Reason:          "persistent sequence was allocated but no retained record or prior loss entry identifies its outcome",
-			UnknownIdentity: true,
-			Ranges:          []LossRange{{First: first, Last: sequence - 1}},
-		}); err != nil {
-			return fmt.Errorf("persist interrupted sequence gap: %w", err)
-		}
 	}
 	return nil
 }
@@ -1186,7 +1521,8 @@ func (j *LocalJournal) enforceConfiguredCapacity() error {
 		if err != nil {
 			return err
 		}
-		if stats.TotalBytes <= j.limits.MaxTotalBytes && stats.SegmentCount <= j.limits.MaxSegments {
+		if stats.TotalBytes <= j.steadyCapacity(stats.LossLedgerBytes) &&
+			stats.SegmentCount <= j.limits.MaxSegments {
 			return nil
 		}
 		var removed bool
@@ -1202,6 +1538,15 @@ func (j *LocalJournal) enforceConfiguredCapacity() error {
 			}
 			if len(records) == 0 {
 				return fmt.Errorf("cannot reclaim segment without verified identities during capacity recovery")
+			}
+			ledgerBytes, err := j.ledger.StoredBytes()
+			if err != nil {
+				return err
+			}
+			if ledgerBytes > 0 {
+				if err := j.compactLossLedger(); err != nil {
+					return fmt.Errorf("compact loss history before capacity recovery: %w", err)
+				}
 			}
 			digest, err := digestFile(paths[0], j.limits.MaxSegmentBytes)
 			if err != nil {
@@ -1277,6 +1622,9 @@ func (j *LocalJournal) Close() error {
 	if err := j.ledger.Close(); err != nil {
 		closeErrors = append(closeErrors, err)
 	}
+	if err := j.summary.Close(); err != nil {
+		closeErrors = append(closeErrors, err)
+	}
 	if err := j.protected.Close(); err != nil {
 		closeErrors = append(closeErrors, err)
 	}
@@ -1291,12 +1639,16 @@ const (
 )
 
 type protectedStateStore struct {
-	file       *os.File
-	slotSize   int
-	slot       int
-	generation uint64
-	state      ProtectedState
-	maxPending int
+	file         *os.File
+	slotSize     int
+	slot         int
+	generation   uint64
+	state        ProtectedState
+	maxPending   int
+	writeOps     uint64
+	bytesWritten uint64
+	syncOps      uint64
+	faultHook    func(string) error
 }
 
 func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateStore, string, error) {
@@ -1411,14 +1763,18 @@ func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateSt
 	other := 1 - chosen
 	if !slots[other].valid && !slots[other].blank {
 		fault = "one protected-state slot was torn or corrupted; newest valid identity slot retained"
-		if sequence, deviceID, ok := protectedSlotHighWater(slots[other].raw); ok {
-			if deviceID != store.state.DeviceID {
-				_ = file.Close()
-				return nil, "", fmt.Errorf("invalid protected-state slot contains a conflicting device identity")
-			}
-			if sequence > store.state.NextSequence {
-				store.state.NextSequence = sequence
-			}
+		sequence, deviceID, ok := protectedSlotHighWater(slots[other].raw)
+		if !ok {
+			_ = file.Close()
+			return nil, "", fmt.Errorf("invalid protected-state slot does not preserve a readable sequence boundary; refusing fallback")
+		}
+		if deviceID != store.state.DeviceID {
+			_ = file.Close()
+			return nil, "", fmt.Errorf("invalid protected-state slot contains a conflicting device identity")
+		}
+		if sequence > store.state.NextSequence {
+			_ = file.Close()
+			return nil, "", fmt.Errorf("invalid protected-state slot has a newer sequence boundary that cannot be authenticated; refusing fallback")
 		}
 	}
 	return store, fault, nil
@@ -1549,30 +1905,58 @@ func (s *protectedStateStore) writeSlot(slot int, generation uint64, state Prote
 	if err != nil {
 		return err
 	}
-	if err := writeAtFull(s.file, data, int64(slot*s.slotSize)); err != nil {
+	if s.faultHook != nil {
+		if err := s.faultHook("before-protected-state-write"); err != nil {
+			return err
+		}
+	}
+	bytesWritten, writeOps, err := writeAtFullCount(s.file, data, int64(slot*s.slotSize))
+	s.bytesWritten += uint64(bytesWritten)
+	s.writeOps += writeOps
+	if err != nil {
 		return err
 	}
+	if s.faultHook != nil {
+		if err := s.faultHook("after-protected-state-write-before-sync"); err != nil {
+			return err
+		}
+	}
+	s.syncOps++
 	if err := s.file.Sync(); err != nil {
 		return err
+	}
+	if s.faultHook != nil {
+		if err := s.faultHook("after-protected-state-sync"); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func writeAtFull(file *os.File, data []byte, offset int64) error {
+	_, _, err := writeAtFullCount(file, data, offset)
+	return err
+}
+
+func writeAtFullCount(file *os.File, data []byte, offset int64) (int64, uint64, error) {
+	var bytesWritten int64
+	var writeOps uint64
 	for len(data) > 0 {
 		n, err := file.WriteAt(data, offset)
+		writeOps++
 		if n > 0 {
+			bytesWritten += int64(n)
 			data = data[n:]
 			offset += int64(n)
 		}
 		if err != nil {
-			return err
+			return bytesWritten, writeOps, err
 		}
 		if n == 0 {
-			return io.ErrShortWrite
+			return bytesWritten, writeOps, io.ErrShortWrite
 		}
 	}
-	return nil
+	return bytesWritten, writeOps, nil
 }
 
 func (s *protectedStateStore) State() ProtectedState {
@@ -1605,75 +1989,102 @@ func (s *protectedStateStore) Close() error {
 }
 
 type lossLedger struct {
-	file    *os.File
-	path    string
-	maximum int64
+	file         *os.File
+	path         string
+	maximum      int64
+	epoch        uint64
+	writeOps     uint64
+	bytesWritten int64
+	syncOps      uint64
 }
 
-func openLossLedger(path string, maximum int64) (*lossLedger, int64, error) {
+func openLossLedger(path string, maximum int64, epoch uint64) (*lossLedger, int64, bool, error) {
 	_, statErr := os.Stat(path)
 	created := os.IsNotExist(statErr)
 	if statErr != nil && !created {
-		return nil, -1, fmt.Errorf("inspect loss ledger path: %w", statErr)
+		return nil, -1, false, fmt.Errorf("inspect loss ledger path: %w", statErr)
 	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return nil, -1, fmt.Errorf("open persistent loss ledger: %w", err)
+		return nil, -1, false, fmt.Errorf("open persistent loss ledger: %w", err)
 	}
-	ledger := &lossLedger{file: file, path: path, maximum: maximum}
+	ledger := &lossLedger{file: file, path: path, maximum: maximum, epoch: epoch}
 	info, err := file.Stat()
 	if err != nil {
 		_ = file.Close()
-		return nil, -1, err
+		return nil, -1, false, err
 	}
 	offset := int64(0)
+	sawStaleEpoch := false
+	sawCurrentEpoch := false
 	for offset < info.Size() {
 		if _, err := file.Seek(offset, io.SeekStart); err != nil {
 			_ = file.Close()
-			return nil, -1, err
+			return nil, -1, false, err
 		}
-		_, frameBytes, readErr := readSegmentFrameForRecovery(file)
+		payload, frameBytes, readErr := readSegmentFrameForRecovery(file)
 		if readErr != nil {
 			var fault segmentFrameFault
 			if errors.As(readErr, &fault) && errors.Is(readErr, errIncompleteSegmentFrame) {
+				if sawStaleEpoch && sawCurrentEpoch {
+					_ = file.Close()
+					return nil, -1, false, fmt.Errorf("loss ledger contains mixed epochs across compaction boundary")
+				}
 				if err := file.Truncate(offset); err != nil {
 					_ = file.Close()
-					return nil, -1, fmt.Errorf("truncate incomplete loss ledger tail: %w", err)
+					return nil, -1, false, fmt.Errorf("truncate incomplete loss ledger tail: %w", err)
 				}
 				if err := file.Sync(); err != nil {
 					_ = file.Close()
-					return nil, -1, fmt.Errorf("synchronize loss ledger truncation: %w", err)
+					return nil, -1, false, fmt.Errorf("synchronize loss ledger truncation: %w", err)
 				}
 				if offset > maximum {
 					_ = file.Close()
-					return nil, -1, fmt.Errorf("truncated loss ledger size %d exceeds configured bound %d", offset, maximum)
+					return nil, -1, false, fmt.Errorf("truncated loss ledger size %d exceeds configured bound %d", offset, maximum)
 				}
-				return ledger, offset, nil
+				return ledger, offset, sawStaleEpoch, nil
 			}
 			_ = file.Close()
-			return nil, -1, fmt.Errorf("loss ledger corruption at byte %d: %w", offset, readErr)
+			return nil, -1, false, fmt.Errorf("loss ledger corruption at byte %d: %w", offset, readErr)
+		}
+		var entry LossLedgerEntry
+		if err := json.Unmarshal(payload, &entry); err != nil {
+			_ = file.Close()
+			return nil, -1, false, fmt.Errorf("decode persistent loss entry at byte %d: %w", offset, err)
+		}
+		if entry.Epoch < epoch {
+			sawStaleEpoch = true
+		} else if entry.Epoch == epoch {
+			sawCurrentEpoch = true
+		} else {
+			_ = file.Close()
+			return nil, -1, false, fmt.Errorf("loss ledger epoch %d is ahead of summary epoch %d", entry.Epoch, epoch)
 		}
 		offset += frameBytes
 	}
+	if sawStaleEpoch && sawCurrentEpoch {
+		_ = file.Close()
+		return nil, -1, false, fmt.Errorf("loss ledger contains mixed epochs across compaction boundary")
+	}
 	if info.Size() > maximum {
 		_ = file.Close()
-		return nil, -1, fmt.Errorf("loss ledger size %d exceeds configured bound %d", info.Size(), maximum)
+		return nil, -1, false, fmt.Errorf("loss ledger size %d exceeds configured bound %d", info.Size(), maximum)
 	}
 	if _, err := file.Seek(0, io.SeekEnd); err != nil {
 		_ = file.Close()
-		return nil, -1, err
+		return nil, -1, false, err
 	}
 	if created {
 		if err := file.Sync(); err != nil {
 			_ = file.Close()
-			return nil, -1, fmt.Errorf("synchronize new loss ledger: %w", err)
+			return nil, -1, false, fmt.Errorf("synchronize new loss ledger: %w", err)
 		}
 		if err := syncDirectory(filepath.Dir(path)); err != nil {
 			_ = file.Close()
-			return nil, -1, fmt.Errorf("synchronize loss-ledger directory entry: %w", err)
+			return nil, -1, false, fmt.Errorf("synchronize loss-ledger directory entry: %w", err)
 		}
 	}
-	return ledger, -1, nil
+	return ledger, -1, sawStaleEpoch, nil
 }
 
 func (l *lossLedger) Scan(visit func(LossLedgerEntry) error) error {
@@ -1696,6 +2107,9 @@ func (l *lossLedger) Scan(visit func(LossLedgerEntry) error) error {
 		var entry LossLedgerEntry
 		if err := json.Unmarshal(payload, &entry); err != nil {
 			return fmt.Errorf("decode persistent loss entry: %w", err)
+		}
+		if entry.Epoch != l.epoch {
+			return fmt.Errorf("persistent loss entry has unexpected epoch %d; expected %d", entry.Epoch, l.epoch)
 		}
 		if entry.ID == "" {
 			return fmt.Errorf("persistent loss entry has no idempotency key")
@@ -1736,9 +2150,12 @@ func (l *lossLedger) ScanForOperation(operationID string) (bool, error) {
 	return found, err
 }
 
-func (l *lossLedger) Append(entry LossLedgerEntry) error {
+func (l *lossLedger) Append(entry LossLedgerEntry, fault func(string) error) error {
 	if !validLossEntry(entry) {
 		return fmt.Errorf("loss ledger entry is missing required fields")
+	}
+	if entry.Epoch != l.epoch {
+		return fmt.Errorf("loss ledger entry has unexpected epoch %d; expected %d", entry.Epoch, l.epoch)
 	}
 	expectedID, err := lossEntryID(entry)
 	if err != nil {
@@ -1772,12 +2189,49 @@ func (l *lossLedger) Append(entry LossLedgerEntry) error {
 	if _, err := l.file.Seek(0, io.SeekEnd); err != nil {
 		return err
 	}
-	if err := writeSegmentFrame(l.file, payload); err != nil {
+	if fault != nil {
+		if err := fault("before-loss-ledger-write"); err != nil {
+			return err
+		}
+	}
+	writtenBytes, writeOps, err := writeSegmentFrameCount(l.file, payload)
+	l.bytesWritten += writtenBytes
+	l.writeOps += writeOps
+	if err != nil {
 		return fmt.Errorf("append persistent loss entry: %w", err)
 	}
+	if fault != nil {
+		if err := fault("after-loss-ledger-write-before-sync"); err != nil {
+			return err
+		}
+	}
+	l.syncOps++
 	if err := l.file.Sync(); err != nil {
 		return fmt.Errorf("synchronize persistent loss entry: %w", err)
 	}
+	if fault != nil {
+		if err := fault("after-loss-ledger-sync"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (l *lossLedger) TruncateForEpoch(epoch uint64) error {
+	if epoch < l.epoch {
+		return fmt.Errorf("loss ledger cannot move to an older epoch")
+	}
+	if err := l.file.Truncate(0); err != nil {
+		return fmt.Errorf("truncate compacted loss ledger: %w", err)
+	}
+	l.syncOps++
+	if err := l.file.Sync(); err != nil {
+		return fmt.Errorf("synchronize compacted loss ledger: %w", err)
+	}
+	if _, err := l.file.Seek(0, io.SeekEnd); err != nil {
+		return err
+	}
+	l.epoch = epoch
 	return nil
 }
 

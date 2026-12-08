@@ -2,35 +2,78 @@
 
 ## Revised suite v2 — BLOCKED
 
-The historical statuses below apply only to suite v1. Revised scenario status:
+The v2 suite remains experimental; Stage 1 remediation does not complete Issue
+#13 or authorize a technology selection. The historical statuses below apply
+only to suite v1. Revised scenario status:
 
 | Scenario | Status | Executed evidence and remaining gap |
 |---|---|---|
-| S01 | PARTIAL | All 26 dataset hashes match their historical manifests for each of six codecs, and the transition fixture reproduces. Additional schema-transition fixtures are missing. |
+| S01 | PARTIAL | All 26 historical dataset hashes match for each of six codecs, and the transition fixture reproduces. Additional schema-transition fixtures are missing. |
 | S02 | PARTIAL | All 156 matrix cases and 36 cross-codec fixture combinations round-trip; the complete input and schema matrix is not executed. |
-| S03 | PARTIAL | All 156 prototype segment-file measurements exist, and Stage 1 has physical R06 journal accounting for B01, B02 and a 90-day workload. Grouped JSON control, comparable multi-codec complete-journal accounting and acknowledgement overhead remain missing. |
-| S04 | PARTIAL | Repeated codec CPU, allocations, heap and wall evidence and single prototype append/open/scan measurements exist; repeated journal and synchronization evidence is missing. |
-| S05 | PARTIAL | Historical B06 prototype runs remain available. Stage 1 measured R06 accumulation at B01, B02 and 90 days without eviction; an interrupted-retention recovery test verifies exact loss counts. Capacity-pressure physical evidence and equivalent multi-codec measurements remain missing. |
-| S06 | PARTIAL | Stage 1 verifies persistent identity, references, sequence continuity and retained record IDs across restart for R01–R06, plus subprocess termination during a buffered allocation. Other write/sync interruption boundaries and the full authoritative recovery matrix remain untested. |
-| S07 | PARTIAL | Stage 1 recovers valid blocks around a corrupted middle payload, reports a truncated final frame, and truncates an unlocatable corrupted header without accepting later bytes. Unsupported codec/schema references, segment quarantine and the full loss-accounting matrix remain untested. |
-| S08 | PARTIAL | Re-encoding/regrouping preserves records across 36 codec pairs; a store-to-HTTP test exercises repeat requests and conflict rejection, but v2 retry integration is missing. |
-| S09 | PARTIAL | The store-to-HTTP test exercises partial acknowledgement and leaves retained records intact; persistent acknowledgements and safe cleanup are not implemented. |
-| S10 | PARTIAL | Selected unknown schema, field, dictionary and version cases are tested; the full matrix for every candidate is missing. |
+| S03 | PARTIAL | Historical 156 prototype segment measurements remain intact. Remediation adds R06 one-day/30-day/90-day/mixed-priority complete-journal accounting and R01 30-day retention. Grouped JSON control, comparable complete-journal accounting for all codecs and acknowledgement overhead remain missing. |
+| S04 | PARTIAL | Codec performance and resource measurements plus remediation append/recovery/write/sync counters exist. Repeated journal and synchronization distributions are missing. |
+| S05 | PARTIAL | Remediation physically exercises repeated byte/segment retention pressure, ledger compaction and restart for R06 and R01 in isolated bounded journals. The full B06 workload under journal retention, endurance and all-codec retention comparisons remain deferred. |
+| S06 | PARTIAL | Protected identity, references, sparse high sequences, dual-slot recovery, repeated restart and subprocess termination are tested. Not every protected-state failure boundary or hardware power-loss condition is established. |
+| S07 | PARTIAL | Middle-block corruption, incomplete tail, unlocatable header, bounded quarantine rejection and explicit unknown outcomes are tested. Successful quarantine recovery and every codec/schema corruption boundary are not established. |
+| S08 | PARTIAL | Re-encoding/regrouping preserves records across 36 codec pairs; store-to-HTTP tests exercise repeat requests and conflicts. Integrated v2 retry synchronization remains deferred. |
+| S09 | PARTIAL | Store-to-HTTP tests exercise partial acknowledgement and leave records retained. Persistent acknowledgements and acknowledgement-driven cleanup remain deferred. |
+| S10 | PARTIAL | Selected unknown schema, field, dictionary and version cases are tested; the complete compatibility matrix for every candidate is missing. |
 | S11 | NOT RUN | The revised block store is not integrated into the closed-loop fault tests. |
-| S12 | PARTIAL | Versioned fixture and individual physical measurements are reproducible; the full required v2 methodology and results are incomplete. |
+| S12 | PARTIAL | Historical fixtures and remediation physical evidence are reproducible. The full required v2 methodology and final benchmark remain incomplete. |
 
-Evidence: `columnar_codec_test.go`, `fixture_v2_test.go`,
-`segment_frame_test.go`, `block_store_test.go`, `block_store_sync_test.go`,
-`block_store_evidence_test.go`, and `results/v2/`. See
-[FORMAT_V2.md](./FORMAT_V2.md) and [REPORT.md](./REPORT.md) for resource
-boundaries. PASS requires every assertion in the revised issue, not just these
-prototype checks.
+Evidence: codec, fixture, frame and block-store tests plus
+`results/v2/`. See [FORMAT_V2.md](./FORMAT_V2.md) and [REPORT.md](./REPORT.md)
+for measurement boundaries. PASS requires every authoritative Issue #13
+assertion, not only prototype checks.
 
-Stage 1 focused evidence is in `local_journal_test.go`:
-`TestLocalJournalIdentityProtectedStateAndCodecRestart`,
-`TestLocalJournalRecoversInterruptedRetentionAfterDurableIncomingBlock`, and
-`TestLocalJournalRecoversSequenceAfterAbruptProcessExit`. These tests are not
-physical workload measurements and do not complete S03, S05, S06 or S07.
+## Stage 1 remediation — J01–J16
+
+The entries below report the named test/workload, its setup or fault, the
+assertions actually run, and the remaining boundary. PASS is limited to the
+listed Stage 1 scenario; it is not an authoritative S01–S12 or Issue #13 pass.
+Commands run from `experiments/compact-telemetry-poc` unless stated otherwise.
+
+| ID / status | Test name(s) | Preconditions, workload/fault, assertions and actual result | Evidence and limitations |
+|---|---|---|---|
+| **J01 — PARTIAL** | `TestLocalJournalIdentityProtectedStateAndCodecRestart`; `TestLocalJournalRejectsCorruptProtectedIdentityState`; `TestLocalJournalFailsClosedWhenNewestSequenceBoundaryIsUnreadable`; `TestLocalJournalRecoversFromCorruptOlderProtectedSlot` | Initialize and restart journals; verify persistent device UUID and policy/configuration references; corrupt newest and older state slots. The newest unreadable boundary fails closed; valid newest state survives corrupt older slot. | `local_journal_test.go`, `local_journal_remediation_test.go`. Missing/empty file, both slots invalid, conflicting device identities, invalid generation ordering and interrupted reference-update cases are not all independently covered. |
+| **J02 — PASS** | `TestLocalJournalRecoversHighSequenceWatermark`; `TestLocalJournalRecoversSparseHighWatermarkAcrossRestarts`; `TestLocalJournalRecoveryAllocationDoesNotScaleWithSequenceWatermark` | Use controlled high-watermark fixtures above the former 1 MiB bitmap limit, sparse retained sequences and explicit historical range evidence; restart twice and continue allocation. Assert exact next sequence, no reuse, one unknown-range accounting event and bounded recovery allocation relative to low watermark. | `local_journal_remediation_test.go`. Accelerated logical sequence fixtures are not multi-year physical accumulation. |
+| **J03 — PARTIAL** | `TestLocalJournalRecoversSequenceAfterAbruptProcessExit`; `TestLocalJournalProtectedStateFaultsDoNotExposeUnconfirmedIdentity`; `TestLocalJournalFailsClosedWhenNewestSequenceBoundaryIsUnreadable` | Terminate a child process after buffered allocation; inject protected-state failures before write, after write/before sync and after sync; verify no false durable result, no identity regeneration and safe sequence continuation/fail-closed behavior. | `local_journal_test.go`, `local_journal_remediation_test.go`. Process/fault tests do not emulate hardware power loss; not every identity/reference mutation boundary has a subprocess test. |
+| **J04 — PASS** | `TestLocalJournalIdentityProtectedStateAndCodecRestart`; `TestLocalJournalDoesNotConfirmBlockBeforeSynchronization`; `TestLocalJournalDoesNotConfirmBeforeProtectedCommitAfterBlockSync` | Append, flush and restart with each R01–R06 codec; inject an error between block write and sync and after block sync but before protected completion. Verify record identity and observations survive normal recovery and unconfirmed states are not reported durable. | `local_journal_test.go`, `local_journal_remediation_test.go`. Durability is limited to host OS sync semantics. |
+| **J05 — PARTIAL** | `TestLocalJournalPhysicalRetentionRemediationEvidence`; `TestLocalJournalRejectsLowerPriorityWhenOnlyHigherPriorityDataExists`; `TestLocalJournalEnforcesSegmentCountWithoutOverEviction`; `TestLocalJournalRejectsSimultaneousByteAndSegmentPressure`; `TestLocalJournalRejectsLossWriteBeyondTransientBudget`; `TestLocalJournalRejectsRecoveryWithOverBudgetTemporaryFiles` | Exercise bounded byte pressure in isolated 1-day/30-day/90-day and mixed-priority workloads, max-one-segment and simultaneous byte/segment pressure, over-budget temporary storage, higher-priority retention and transient-limit rejection. Assert limits, explicit rejection, outcomes and post-restart identity/observation consistency. | `results/v2/stage1/remediation/physical-retention.json`, `local_journal_remediation_test.go`. No ENOSPC/disk-full injection or controlled insufficient-filesystem-space run; logical bytes exclude metadata/allocation overhead. |
+| **J06 — PASS** | `TestLocalJournalPhysicalRetentionRemediationEvidence`; `TestLocalJournalRejectsLowerPriorityWhenOnlyHigherPriorityDataExists`; `TestLocalJournalRetentionCannotEvictProtectedState` | Mix retention priorities and fill under configured pressure. Assert deterministic eligible eviction, rejection when only equal/higher-priority data can be removed, and retained P1 identity. | Physical JSON and journal tests. Physical mixed-priority workload is R06; no hardware priority scheduler is involved. |
+| **J07 — PASS** | `TestLocalJournalRetentionCannotEvictProtectedState` | Persist protected identity and policy/configuration references, force P4 eviction for an incoming P1 record, restart and allocate again. Assert references and UUID unchanged and sequence monotonic. | `local_journal_remediation_test.go`. Protected-state recovery failure cases are separately listed under J01/J03. |
+| **J08 — PASS** | `TestLocalJournalLossLedgerContinuesPastOriginalBound`; `TestLocalJournalRecoversInterruptedLossCompaction`; `TestLocalJournalDoesNotCompactUnresolvedRetentionIntent`; `TestLocalJournalLossLedgerWriteFaultsRetainOneKnownOutcome`; `TestLocalJournalDoesNotDuplicateInterruptedRejectionLoss` | Record 100 events with a 2 KiB detail limit; interrupt each summary/ledger epoch boundary; verify exact aggregate count after restart, bounded ledger, safe retries, and refusal to compact an unresolved intent. Inject ledger write/sync faults and verify single known outcome. | `local_journal_remediation_test.go`, `local_journal_test.go`; physical compaction counts in JSON. Exact old UUID lists are bounded and unavailable after compaction; no-safe-compaction fails closed. |
+| **J09 — PARTIAL** | `TestLocalJournalRecoversInterruptedRetentionAfterDurableIncomingBlock`; `TestLocalJournalRecoversInterruptedLossCompaction`; `TestLocalJournalDoesNotCompactUnresolvedRetentionIntent` | Interrupt retention after durable incoming data and interrupt summary compaction at multiple boundaries; restart and verify no duplicate loss accounting or unsafe intent removal. | `local_journal_test.go`, `local_journal_remediation_test.go`. Segment-removal/directory-sync failures are not all independently injected; Windows directory sync is documented as unsupported. |
+| **J10 — PASS** | `TestLocalJournalRecoversValidBlocksAfterIncompleteFinalFrame` | Truncate the final frame after two complete frames; reopen and assert both complete records recover and the incomplete outcome is explicitly unknown. | `local_journal_test.go`. Only the final-frame truncation boundary is covered. |
+| **J11 — PASS** | `TestLocalJournalIsolatesCorruptMiddleBlock` | Corrupt a middle payload while preserving frame lengths; reopen and assert the intact earlier and later records recover and corruption is reported as an indeterminate loss. | `local_journal_test.go`. A payload CRC detects accidental corruption; CRC is not authentication. |
+| **J12 — PARTIAL** | `TestLocalJournalTruncatesUnlocatableCorruptFrameHeader`; `TestLocalJournalEnforcesQuarantineBudgetBeforeRename` | Corrupt a frame header so later boundaries are unlocatable; assert later bytes are not accepted and unknown identity/count is recorded. Enforce file-count budget before quarantine rename. | `local_journal_test.go`, `local_journal_remediation_test.go`. Successful quarantine/recovery and all segment/header variants remain untested; later bytes after an invalid boundary cannot be safely salvaged. |
+| **J13 — PARTIAL** | `TestLocalJournalProtectedStateFaultsDoNotExposeUnconfirmedIdentity`; `TestLocalJournalLossLedgerWriteFaultsRetainOneKnownOutcome`; `TestLocalJournalDoesNotConfirmBlockBeforeSynchronization`; `TestLocalJournalDoesNotConfirmBeforeProtectedCommitAfterBlockSync` | Inject protected-state write/sync, ledger write/sync, block pre-sync and protected-completion faults. Assert errors are surfaced and no failed sync is reported durable. | `local_journal_remediation_test.go`, `local_journal_test.go`. No ENOSPC-equivalent fault, actual directory-sync failure, or complete segment-create/remove fault matrix was available. |
+| **J14 — PARTIAL** | `TestLocalJournalRecoversSequenceAfterAbruptProcessExit` | Use an actual child-process exit after allocation but before normal close; restart and verify identity continuity, allocation reconciliation and no sequence reuse. | `local_journal_test.go`. One abrupt-exit boundary is exercised; process termination is not hardware power-loss testing. |
+| **J15 — PASS** | `TestLocalJournalRecoveryAllocationDoesNotScaleWithSequenceWatermark`; `TestLocalJournalRecoversSparseHighWatermarkAcrossRestarts`; `TestLocalJournalPhysicalRetentionRemediationEvidence` | Compare recovery allocations at low and >8-million sequence watermarks; retain sparse high sequences across repeated restarts; physically run through 129,600 generated observations and 36 ledger compactions. Assert bounded configured files, transient bytes, recovery allocations and continued sequence allocation. | `local_journal_remediation_test.go` and physical JSON. Sampled heap is not a hard process-memory bound; accelerated sequence fixtures are not physical lifetime testing. |
+| **J16 — PASS** | `TestLocalJournalIdentityProtectedStateAndCodecRestart` | Run equivalent append/flush/restart and identity assertions with R01–R06. | `local_journal_test.go`. This is representative codec-independent journal coverage, not the complete benchmark matrix or Stage 2 synchronization. |
+
+#### Remediation reproduction and regression commands
+
+Run from the POC directory:
+
+```powershell
+go test -count=1 -run '^TestLocalJournal' -v .
+go test -race -count=1 -run '^TestLocalJournal' .
+go test -count=1 ./...
+go vet ./...
+```
+
+Physical retention reproduction (output must not already exist):
+
+```powershell
+$env:TELEMETRY_V2_STAGE1_REMEDIATION_EVIDENCE='results\v2\stage1\remediation\physical-retention.json'
+go test -count=1 -run '^TestLocalJournalPhysicalRetentionRemediationEvidence$' -v -timeout 15m .
+Remove-Item Env:\TELEMETRY_V2_STAGE1_REMEDIATION_EVIDENCE
+```
+
+The exact run results for the POC and adjacent Go modules are recorded in
+`REPORT.md`. J01, J03, J05, J09, J12, J13 and J14 remain PARTIAL as noted above;
+these gaps do not imply silent success.
 
 ## Historical suite v1
 

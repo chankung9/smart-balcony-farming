@@ -2,87 +2,93 @@
 
 ## Suite v2 — partial results, BLOCKED
 
-### Stage 1 journal foundation — PARTIAL
+### Stage 1 remediation — PARTIAL
 
-The Stage 1 implementation adds persistent UUID-v4 device identity and
-per-device sequence allocation, two-slot protected state, isolated P1–P4
-segment lanes, deterministic lower-priority retention, a bounded persistent
-loss ledger, and replayable retention intents. The incoming block is
-synchronized before a segment-removal intent is persisted; recovery completes
-an interrupted removal only when the incoming identities are present. The
-ledger preserves known lost identities and exact eviction counts.
+The approved schema-based columnar store, block-based append-only journal and
+pluggable codecs are unchanged. Stage 1 remediation addresses F01–F04 without
+starting synchronization or schema-lifecycle work:
 
-Focused Go tests currently verify protected references and record identity
-across restart for R01–R06, monotonic sequence allocation after restart,
-recovery after an injected interruption between retention intent and removal,
-recovery of a buffered identity after an actual child-process exit, and
-recovery of valid blocks around a corrupted middle payload, incomplete final
-frame recovery, and safe truncation after an unlocatable frame header. Repeated
-recovery does not duplicate retention accounting. They do not form the complete
-J01–J16 matrix.
+| Finding | Remediation and evidence | Remaining limitation |
+|---|---|---|
+| F01 — lifetime-dependent recovery index | Removed the lifetime-sized recovery bitmap and per-sequence scan. Recovery reconciles bounded pending identities, retained records and explicit loss evidence. High-watermark and sparse-range restart tests exceed the former 1 MiB index limit; a targeted allocation test compares low/high watermark recovery. | Historical outcomes whose identities were never durably recorded remain unknown; no unbounded sequence history is reconstructed. |
+| F02 — loss ledger lifecycle | Added a dual-slot CRC-protected `loss-summary.bin` and epoch compaction. Exact aggregate loss counts by category/priority and unknown-outcome counts survive compaction; up to 64 sequence ranges and bounded detailed UUID references are retained. Interrupted summary/ledger boundaries recover; unresolved retention intents prevent compaction. | Exact UUID lists from compacted detail are unavailable. If safe compaction cannot proceed or metadata writes fail, the journal fails closed. |
+| F03 — physical/transient capacity | Inventory includes telemetry, both protected-state slots, loss ledger, summary slots, quarantine and temporary logical bytes. Steady retention reserves ledger headroom; writes/recovery check the transient ceiling; quarantine is checked before moving. Segment-count pressure and no-safe-retention are tested. The journal currently creates no temporary copies; unexpected temporary files are inventoried and capped on recovery. | Logical bytes exclude filesystem allocation/metadata. ENOSPC and hardware/filesystem-specific failures are not simulated; Windows directory sync is a no-op. |
+| F04 — protected-state write cost | Added application-level protected-state, telemetry, ledger and summary write/sync counters. Kept per-observation protected-state persistence rather than introducing sequence-range reservation; see measured R06 workload below. | Write amplification is high. No embedded suitability, physical flash wear or endurance conclusion is supported; no alternative reservation implementation was benchmarked. |
 
-The targeted physical run uses R06 delta packed binary, 256-record blocks,
-1 MiB segment limits and a 256 MiB settled journal cap. It persisted and
-recovered every observation without eviction:
+#### Physical capacity-pressure results
 
-| Dataset | Retained | Payload bytes | Frame + codec bytes | Protected bytes | Loss bytes | Total logical bytes | Allocated file bytes | Segments / files | Append s | Open s | Scan s | Sampled peak heap |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| B01, 1 day / 1 min | 7,200 | 421,247 | 870 | 131,072 | 0 | 553,189 | 557,056 | 1 / 3 | 3.31 | 0.035 | 0.023 | 3.51 MiB |
-| B02, 30 days / 5 min | 43,200 | 2,534,670 | 5,070 | 131,072 | 0 | 2,670,812 | 2,678,784 | 3 / 5 | 20.34 | 0.139 | 0.146 | 3.62 MiB |
-| 90 days / 5 min | 129,600 | 7,604,076 | 15,210 | 131,072 | 0 | 7,750,358 | 7,766,016 | 8 / 10 | 60.13 | 0.456 | 0.489 | 3.60 MiB |
+The deterministic remediation run uses Windows/amd64, Go 1.27.1, isolated
+temporary journals and the unchanged canonical dataset configurations and
+checksums. Configured limits were: 320 KiB settled `MaxTotalBytes`, 64 KiB
+segments, four segments per lane, 256 KiB loss-ledger cap, 8 KiB protected
+state, 64 KiB quarantine and temporary budgets, and a 640 KiB transient ceiling.
+The output is
+`results/v2/stage1/remediation/physical-retention.json`.
 
-Allocated bytes are Windows file-allocation measurements and exclude directory
-and filesystem metadata. Heap figures are sampled Go heap, not process RSS or
-a hard process-memory bound. The output preserves canonical observation and
-logical-identity SHA-256 values in
-`results/v2/stage1/local-journal-physical.json`. This no-eviction workload does
-not measure capacity-pressure behavior. The remaining full fault matrix, capacity-pressure evidence and resource
-growth across additional journal sizes have not been executed. The requested
-cross-component Go regressions passed, but do not integrate this experimental
-journal with those systems. Accordingly, S03, S05, S06 and S07 remain PARTIAL
-and the overall revised POC remains BLOCKED.
+| Workload / codec | Generated | Durably persisted* | Retained | Evicted | Rejected | Known losses | Compactions | Final ledger / summary bytes | Steady / peak transient logical bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| B01, 1 day, R06 | 7,200 | 1,280 | 640 | 640 | 5,920 | 6,560 | 1 | 216,048 / 8,192 | 280,684 / 329,455 |
+| B02, 30 days, R06 | 43,200 | 1,280 | 640 | 640 | 41,920 | 42,560 | 12 | 37,856 / 8,192 | 102,628 / 325,938 |
+| 90 days, R06 | 129,600 | 1,280 | 640 | 640 | 128,320 | 128,960 | 36 | 186,144 / 8,192 | 250,916 / 326,437 |
+| B02, 30 days, mixed priority, R06 | 43,200 | 5,818 | 332 | 5,486 | 37,382 | 42,868 | 12 | 132,300 / 8,192 | 197,346 / 328,860 |
+| B02, 30 days, R01 JSONL | 43,200 | 160 | 96 | 64 | 43,040 | 43,104 | 12 | 54,208 / 8,192 | 117,702 / 310,750 |
 
-#### Stage 1 reproduction and regression checks
+*“Durably persisted” counts records that reached a synchronized block during
+the run, including records later evicted; retained + evicted + rejected equals
+generated for every workload. Known losses equal evicted + rejected. There were
+zero indeterminate loss events in these valid deterministic workloads.
 
-The physical evidence command was run from `experiments/compact-telemetry-poc`
-with Go 1.27.1 on Windows/amd64, `GOMAXPROCS=2`,
-`GOMEMLIMIT=192MiB`, and 36,328,165,376 bytes free during preflight:
+The largest observed transient use was 329,455 logical bytes, below the
+655,360-byte configured ceiling. On Windows, sampled filesystem allocated
+bytes were respectively 282,624; 106,496; 253,952; 200,704; and 122,880 bytes;
+these measurements exclude filesystem metadata and are not portable exact disk
+guarantees. Segment/file counts, payload/framing, application writes, syncs,
+throughput, recovery timings and sampled heap are in the JSON evidence. No
+quarantine or temporary bytes were present in these valid runs.
+
+For F04, the R06 30-day run wrote 80,381 telemetry bytes, versus 52,538,196
+protected-state bytes over 43,878 protected-state write/sync operations.
+Total application-level bytes were 55,750,184 and total application syncs
+44,596. This is measured application I/O, not physical flash wear. The
+conservative Stage 1 choice is to retain the current persistence-before-
+identity invariant rather than add reservation gaps and another recovery
+state. The evidence makes no claim that this cost is suitable for embedded
+flash; reservation remains a measured follow-up, not a final decision.
+
+The full J01–J16 results, test names, assertions and limitations are in
+`ACCEPTANCE.md`. Overall suite v2 remains **BLOCKED**; S03, S05, S06 and S07
+remain PARTIAL and Issue #13 is not declared complete.
+
+#### Reproduction and regression checks
+
+Physical retention reproduction from `experiments/compact-telemetry-poc`
+(requires 512 MiB free and a new output file):
 
 ```powershell
-$env:GOMAXPROCS='2'
-$env:GOMEMLIMIT='192MiB'
-$env:TELEMETRY_V2_STAGE1_EVIDENCE='results\v2\stage1\local-journal-physical.json'
-go test -count=1 -run '^TestLocalJournalPhysicalStage1Evidence$' -v -timeout 40m .
+$env:TELEMETRY_V2_STAGE1_REMEDIATION_EVIDENCE='results\v2\stage1\remediation\physical-retention.json'
+go test -count=1 -run '^TestLocalJournalPhysicalRetentionRemediationEvidence$' -v -timeout 15m .
 ```
 
-Result: **PASS**, all three workloads recovered exact observations and record
-identities; elapsed time was 85.11 seconds. The command reserves 10 GiB of
-free disk, applies a 512 MiB workload allowance, limits each dataset to
-10 minutes, and caps sampled heap at a 256 MiB soft target.
+The exact Go test and vet commands passed in all four Go modules. The targeted
+journal suite also passed; its two opt-in physical tests are skipped when the
+evidence environment variable is unset. The race-detector command could not
+run because this Windows Go toolchain has `CGO_ENABLED=0` and no GCC compiler.
+Python and protobuf adapter regressions were not affected by these Go journal
+changes. The historical 156-case matrix remains intact and was not rerun.
 
-The following exact commands passed from each corresponding Go module
-directory, using Go 1.27.1:
-
-```powershell
-go test -count=1 ./...
-go vet ./...
-```
-
-Modules: `experiments/compact-telemetry-poc`,
-`experiments/closed-loop-simulation-poc`,
-`experiments/container-water-balance-poc`, and
-`experiments/virtual-device-poc`. Python/protobuf adapter regressions were not
-run because Stage 1 did not change those adapters or protobuf definitions. The
-156-case physical matrix remains deferred to Stage 4 and was not rerun.
-
-The settled journal budget is `MaxTotalBytes`; the explicitly bounded
-retention transaction ceiling is
-`MaxTotalBytes + MaxSegmentBytes + MaxLossLedgerBytes`. This allows the
-incoming synchronized block and a bounded ledger intent to coexist temporarily
-with the segment awaiting reclamation. It is not a hard process-memory limit,
-filesystem allocation measurement, or hardware power-loss guarantee. On
-Windows, directory-entry synchronization is not provided by the experimental
-helper.
+| Exact command | Directory | Result |
+|---|---|---|
+| `go test -count=1 ./...` | `experiments/compact-telemetry-poc` | PASS |
+| `go vet ./...` | `experiments/compact-telemetry-poc` | PASS |
+| `go test -count=1 -run '^TestLocalJournal' -v .` | `experiments/compact-telemetry-poc` | PASS; both opt-in physical tests skipped without their environment variables |
+| `go test -race -count=1 -run '^TestLocalJournal' .` | `experiments/compact-telemetry-poc` | NOT RUN — tool reported `-race requires cgo`; `go env CGO_ENABLED` returned `0`, and GCC was unavailable |
+| `go test -count=1 ./...` | `experiments/closed-loop-simulation-poc` | PASS |
+| `go vet ./...` | `experiments/closed-loop-simulation-poc` | PASS |
+| `go test -count=1 ./...` | `experiments/container-water-balance-poc` | PASS |
+| `go vet ./...` | `experiments/container-water-balance-poc` | PASS |
+| `go test -count=1 ./...` | `experiments/virtual-device-poc` | PASS |
+| `go vet ./...` | `experiments/virtual-device-poc` | PASS |
+| `$env:TELEMETRY_V2_STAGE1_REMEDIATION_EVIDENCE='results\v2\stage1\remediation\physical-retention.json'; go test -count=1 -run '^TestLocalJournalPhysicalRetentionRemediationEvidence$' -v -timeout 15m .` | `experiments/compact-telemetry-poc` | PASS; five isolated workloads and restart/fidelity assertions; machine-readable evidence at `results/v2/stage1/remediation/physical-retention.json` |
 
 All 26 historical datasets were physically written and scanned for all six
 candidate codecs using the bounded prototype store. The 156 per-case rows are

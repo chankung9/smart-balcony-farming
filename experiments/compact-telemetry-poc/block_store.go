@@ -31,6 +31,15 @@ type BlockStoreStats struct {
 	StoredBytes   int64
 }
 
+type BlockStoreWriteStats struct {
+	WriteOps            uint64
+	BytesWritten        int64
+	SyncOps             uint64
+	PayloadBytesWritten int64
+	FrameBytesWritten   int64
+	CodecIDBytesWritten int64
+}
+
 type SegmentFault struct {
 	Segment       string
 	Offset        int64
@@ -44,19 +53,25 @@ type SegmentFaultHandler func(SegmentFault) error
 
 // BlockStore is an append-only prototype; it does not implement retention or acknowledgements.
 type BlockStore struct {
-	mu             sync.Mutex
-	dir            string
-	codec          Codec
-	limits         BlockStoreLimits
-	paths          []string
-	used           int64
-	file           *os.File
-	fileSize       int64
-	nextSegment    int
-	dirSyncPending bool
-	stats          BlockStoreStats
-	failed         bool
-	closed         bool
+	mu                  sync.Mutex
+	dir                 string
+	codec               Codec
+	limits              BlockStoreLimits
+	paths               []string
+	used                int64
+	file                *os.File
+	fileSize            int64
+	nextSegment         int
+	dirSyncPending      bool
+	stats               BlockStoreStats
+	writeOps            uint64
+	bytesWritten        int64
+	syncOps             uint64
+	payloadBytesWritten int64
+	frameBytesWritten   int64
+	codecIDBytesWritten int64
+	failed              bool
+	closed              bool
 }
 
 func OpenBlockStore(dir string, codec Codec, limits BlockStoreLimits) (*BlockStore, error) {
@@ -218,12 +233,18 @@ func (s *BlockStore) AppendBlock(metadata Metadata, records []Record) error {
 			return fmt.Errorf("open block segment for append: %w", err)
 		}
 	}
-	if err := writeSegmentFrame(s.file, envelope); err != nil {
+	writtenBytes, writeOps, err := writeSegmentFrameCount(s.file, envelope)
+	s.bytesWritten += writtenBytes
+	s.writeOps += writeOps
+	if err != nil {
 		s.failed = true
 		return fmt.Errorf("write block frame: %w", err)
 	}
 	s.fileSize += frameBytes
 	s.used += frameBytes
+	s.payloadBytesWritten += int64(len(payload))
+	s.frameBytesWritten += segmentFrameHeaderBytes
+	s.codecIDBytesWritten += int64(1 + len(s.codec.Name()))
 	s.stats.Blocks++
 	s.stats.Observations += uint64(len(records))
 	s.stats.PayloadBytes += int64(len(payload))
@@ -241,6 +262,17 @@ func (s *BlockStore) Stats() BlockStoreStats {
 	return stats
 }
 
+func (s *BlockStore) ApplicationWriteStats() BlockStoreWriteStats {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	stats := BlockStoreWriteStats{
+		WriteOps: s.writeOps, BytesWritten: s.bytesWritten, SyncOps: s.syncOps,
+		PayloadBytesWritten: s.payloadBytesWritten, FrameBytesWritten: s.frameBytesWritten,
+		CodecIDBytesWritten: s.codecIDBytesWritten,
+	}
+	return stats
+}
+
 func (s *BlockStore) Sync() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -248,6 +280,7 @@ func (s *BlockStore) Sync() error {
 		return fmt.Errorf("block store is closed or requires recovery")
 	}
 	if s.file != nil {
+		s.syncOps++
 		if err := s.file.Sync(); err != nil {
 			s.failed = true
 			return fmt.Errorf("sync block segment: %w", err)
@@ -578,6 +611,7 @@ func (s *BlockStore) scanSegmentMode(path string, visit func(Block) error, track
 }
 
 func (s *BlockStore) syncAndClose() error {
+	s.syncOps++
 	syncErr := s.file.Sync()
 	if syncErr == nil && s.dirSyncPending {
 		syncErr = syncDirectory(s.dir)

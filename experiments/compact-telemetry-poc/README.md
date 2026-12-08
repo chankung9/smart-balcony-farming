@@ -3,12 +3,13 @@
 ## Suite v2: incomplete block-store prototype
 
 The revised experiment is **BLOCKED**, not ready for PM review. R01–R06
-codecs and preliminary physical measurements are available. A Stage 1
-experimental journal now adds persistent device/sequence state, protected
-references, priority-isolated block lanes, a bounded loss ledger and
-interrupted-retention recovery. Its physical, corruption, resource and
-regression evidence is incomplete; acknowledgement/retry integration and
-schema lifecycle remain deferred. The prototype must not replace the existing
+codecs and historical physical measurements are available. Stage 1 remediation
+adds bounded high-watermark recovery, compacted loss summaries, explicit
+steady/transient storage budgets, protected-state isolation, and deterministic
+write/synchronization fault injection. Targeted capacity-pressure evidence is
+available, but the complete J01–J16 matrix and some filesystem failure
+boundaries remain partial. Acknowledgement/retry integration and schema
+lifecycle remain deferred. This prototype must not replace a production
 journal in an autonomous node.
 See [FORMAT_V2.md](./FORMAT_V2.md), [REPORT.md](./REPORT.md) and
 [ACCEPTANCE.md](./ACCEPTANCE.md) for exact boundaries and remaining work.
@@ -32,6 +33,28 @@ The test refuses to overwrite an existing evidence file and uses isolated
 temporary directories per workload. Heap sampling and `GOMEMLIMIT` are soft
 runtime controls, not hard process-memory limits; allocated-file measurement
 is available only on Windows and excludes filesystem metadata.
+
+To reproduce the Stage 1 remediation capacity-pressure suite (R06 one-day,
+30-day, 90-day and mixed-priority workloads plus R01 30-day), use an isolated
+output path that does not already exist. The test requires 512 MiB free and
+uses bounded temporary journals:
+
+```powershell
+$env:TELEMETRY_V2_STAGE1_REMEDIATION_EVIDENCE='results\v2\stage1\remediation\physical-retention.json'
+go test -count=1 -run '^TestLocalJournalPhysicalRetentionRemediationEvidence$' -v -timeout 15m .
+Remove-Item Env:\TELEMETRY_V2_STAGE1_REMEDIATION_EVIDENCE
+```
+
+The J01–J16 unit and fault-injection matrix can be reproduced with:
+
+```powershell
+go test -count=1 -run '^TestLocalJournal' -v .
+go test -race -count=1 -run '^TestLocalJournal' .
+```
+
+The physical JSON reports logical-byte peak observations separately from
+filesystem allocated bytes. The latter exclude filesystem metadata; neither
+measurement establishes hardware power-loss durability or flash endurance.
 
 From this directory, the six-codec, one-day physical-store experiment is:
 
@@ -139,9 +162,10 @@ per-device sequence numbers.
   protobuf blocks, and custom blocks hold shared provenance once per block.
 - `proto/telemetry.proto`: versioned Protocol Buffers schema.
 - `FORMAT_CUSTOM.md`: byte-level custom-format specification.
-- `local_journal.go` and `block_store.go`: Stage 1 bounded, block-based journal
-  foundation, protected identity/sequence state, priority lanes, retention
-  recovery and a persistent loss ledger. Stage 1 remains incomplete.
+- `local_journal.go`, `block_store.go`, and `loss_summary.go`: Stage 1
+  block-based journal foundation, protected identity/sequence state, priority
+  lanes, bounded loss-history compaction, resource budgets and recovery. Stage
+  1 acceptance remains partial; see `ACCEPTANCE.md`.
 - `journal.go`: historical v1 per-record journal; retained for baseline and
   regression comparison, not replaced by the Stage 1 prototype.
 - `sync.go`: bounded HTTP receiver, batch codecs, record-level deduplication,
@@ -223,6 +247,17 @@ See `REPORT.md` for measurement boundaries, resource limits and limitations.
 
 - The journal uses host filesystem file sync and rename behavior. This does not
   establish power-loss safety, flash endurance, or ESP32 hardware durability.
+- Loss-summary compaction preserves exact aggregate counts by loss category
+  and priority, but detailed UUID references and sequence ranges are bounded;
+  old exact UUID lists are not retained indefinitely. Unresolved retention
+  intents prevent compaction and may fail closed if no safe space remains.
+- The journal reports logical file bytes and a configured transient ceiling.
+  Filesystem allocation and metadata overhead are separate; exact physical
+  disk consumption is not guaranteed. Temporary and quarantine budgets are
+  included in the logical inventory.
+- Per-observation protected-state persistence remains intentionally enabled.
+  The measured application-level write amplification is substantial; these
+  host measurements do not establish flash-wear suitability.
 - Each journal segment contains one entry, simplifying independent corruption
   isolation at the cost of filesystem metadata and file-count overhead.
 - Receiver deduplication is in-memory and is not durable across restart.

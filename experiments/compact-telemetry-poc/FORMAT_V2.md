@@ -67,33 +67,63 @@ retention priority its own segment lane: P1 critical, P2 actuator, P3 routine,
 and P4 debug. A block never mixes priorities. Retention considers lower
 priorities first and oldest segments within a priority; it does not evict an
 equal- or higher-priority segment to admit an incoming record. If capacity
-cannot be made while preserving that rule, the incoming buffered allocation is
-rejected and reported.
+cannot be made while preserving that rule, the incoming record is explicitly
+rejected and recorded.
 
 The protected `protected-state.bin` file has two CRC-protected generation
 slots. It stores a persistent device UUID, the next per-device sequence,
 pending allocated identities, and active policy/configuration references.
-Allocation state is synchronized before `Append` returns. An append can be
-buffered; only a successful block write and `Sync`, followed by protected
-allocation completion, produces `durably_confirmed`. Sequence numbers are
-never reused when buffered allocations are interrupted.
+Allocation state is synchronized before `Append` exposes an identity. A block
+is only reported `durably_confirmed` after its data sync and protected-state
+completion succeed. Buffered, written-but-unconfirmed, rejected, known-lost,
+and indeterminate outcomes are distinct. Sequences are never reused. If an
+unreadable protected slot means the previous identity or allocation boundary
+cannot be established, open fails closed rather than generating a new identity
+or falling back to an unsafe sequence.
 
-Capacity reclamation follows this order: plan eligible segments; write and
-synchronize the incoming block; persist protected completion; append a
-deterministic loss-ledger intent; remove the eligible segment and synchronize
-its directory; then append a completion record. Recovery checks the intended
-source and incoming identities and resumes or cancels an incomplete intent.
-The append-only `loss-ledger.ctj` is frame-checked, entry-ID-checked, bounded by
-`MaxLossLedgerBytes`, and stores exact record IDs for known eviction and
-interrupted allocations. Historical events are not compacted in Stage 1.
+Recovery does not allocate or scan a bitmap proportional to the lifetime
+sequence watermark. It reconciles the bounded set of protected pending
+identities against retained block identities and bounded loss evidence. Known
+historical eviction ranges remain explicit; unknown identity/count outcomes
+remain indeterminate. Sequence values far above the former 1 MiB bitmap limit
+are supported, and repeated restart does not enumerate every intervening
+sequence. `MaxRecoveryIndexBytes` is retained as a configuration compatibility
+field, not a lifetime-sized recovery allocation limit.
 
-`MaxTotalBytes` is the settled journal budget. During one segment-reclamation
-transaction, the bounded transient ceiling is
-`MaxTotalBytes + MaxSegmentBytes + MaxLossLedgerBytes`; `Stats` reports this
-separately as `transient_limit_bytes`. Other bounds include block/segment
-sizes and counts, buffered identities, protected-state slots, loss-ledger
-bytes and the recovery sequence bitmap. These are configuration limits, not
-hard process-memory caps; no Stage 1 memory-growth measurement is available.
+The bounded `loss-ledger.ctj` stores frame-checked detailed events and
+unresolved retention intents. When safe compaction is possible, a redundant
+CRC-protected `loss-summary.bin` is synchronized with aggregate loss counts by
+category and priority before the old ledger epoch is truncated. The summary
+preserves exact known aggregate counts and unknown-outcome counts. It retains
+up to 64 sequence ranges and a count of compacted identity references, not an
+unbounded UUID list; exact historical UUIDs are unavailable after their detail
+is compacted. An unresolved retention/reclamation intent is never discarded.
+If the bounded ledger cannot be compacted safely or its write/sync fails, the
+operation fails closed and does not claim successful accounting.
+
+The resource model distinguishes:
+
+| Budget | Enforcement / contents |
+|---|---|
+| Settled journal (`MaxTotalBytes`) | Retained telemetry plus protected state, ledger, summary, quarantine and temporary logical file bytes; retention reserves configured ledger headroom. |
+| Transient ceiling | `MaxTotalBytes + MaxSegmentBytes + MaxLossLedgerBytes`; checked before block and loss-detail writes and after recovery. |
+| Protected state | Two bounded slots, configured by `MaxProtectedStateBytes`; protected state is never an eviction candidate. |
+| Loss ledger and summary | Detailed ledger capped by `MaxLossLedgerBytes`; the two summary slots are fixed at 4 KiB each. |
+| Temporary storage | Inventory is included and checked against `MaxTemporaryBytes` on recovery; the current journal transaction path does not create temporary copies. |
+| Quarantine | Quarantined bytes and file count are inventoried and checked against `MaxQuarantineBytes` and `MaxQuarantineFiles` before moving files. |
+| Segments and buffers | `MaxSegmentBytes`, `MaxSegments`, block limits and `MaxBufferedRecords` bound telemetry storage and in-memory pending data. |
+
+These are logical-file-byte limits, not filesystem allocation or metadata
+guarantees. `Stats` exposes the configured transient ceiling and maximum
+observed logical bytes. Current default limits are defined by
+`DefaultLocalJournalLimits` in `local_journal.go`. Filesystem allocation can
+only be sampled where reliable platform support exists.
+
+The protected allocation path still writes and synchronizes protected state
+per observation. Instrumentation measures write/sync operations and application
+bytes; no sequence-range reservation was introduced. See `REPORT.md` for the
+measured write amplification and the reason this POC does not claim flash
+endurance or embedded suitability.
 
 ## Segment framing and durability boundary
 
