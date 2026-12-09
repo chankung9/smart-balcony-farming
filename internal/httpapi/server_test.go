@@ -9,7 +9,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"golang.org/x/crypto/bcrypt"
 	"smart-balcony-farming/internal/app"
 	"smart-balcony-farming/internal/contracts"
 	"smart-balcony-farming/internal/db"
@@ -24,13 +26,106 @@ type testReadiness struct{}
 
 func (testReadiness) Ping(context.Context) error { return nil }
 
-func testServer() *Server {
-	return &Server{
-		DeviceService:  app.NewDeviceService(db.NewMemoryDevices()),
-		Readiness:      testReadiness{},
-		BootstrapToken: "stage1-test-admin",
-		Logger:         testLogger{},
+func testServer(t *testing.T) *Server {
+	t.Helper()
+	hash, err := bcrypt.GenerateFromPassword([]byte("test-admin-password"), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatal(err)
 	}
+	admin, err := NewAdminAuth("test-admin", string(hash), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &Server{
+		DeviceService: app.NewDeviceService(db.NewMemoryDevices()),
+		Readiness:     testReadiness{},
+		AdminAuth:     admin,
+		Logger:        testLogger{},
+	}
+}
+
+type adminTestSession struct {
+	cookie *http.Cookie
+	csrf   string
+}
+
+func loginTestAdmin(t *testing.T, mux http.Handler) adminTestSession {
+	t.Helper()
+	csrfRequest := httptest.NewRequest(http.MethodGet, "/management/csrf", nil)
+	csrfRequest.Header.Set("X-API-Versions", "1")
+	csrfResponse := httptest.NewRecorder()
+	mux.ServeHTTP(csrfResponse, csrfRequest)
+	if csrfResponse.Code != http.StatusOK {
+		t.Fatalf("CSRF bootstrap status = %d, body = %s", csrfResponse.Code, csrfResponse.Body.String())
+	}
+	var csrfBody struct {
+		Token string `json:"csrf_token"`
+	}
+	if err := json.Unmarshal(csrfResponse.Body.Bytes(), &csrfBody); err != nil || csrfBody.Token == "" {
+		t.Fatalf("invalid CSRF bootstrap response: %s", csrfResponse.Body.String())
+	}
+	var preAuthCookie *http.Cookie
+	for _, cookie := range csrfResponse.Result().Cookies() {
+		if cookie.Name == adminCSRFCookie {
+			preAuthCookie = cookie
+		}
+	}
+	if preAuthCookie == nil {
+		t.Fatal("CSRF bootstrap did not set its cookie")
+	}
+	loginRequest := httptest.NewRequest(http.MethodPost, "/management/session",
+		strings.NewReader(`{"username":"test-admin","password":"test-admin-password"}`))
+	loginRequest.Header.Set("X-API-Versions", "1")
+	loginRequest.Header.Set("X-CSRF-Token", csrfBody.Token)
+	loginRequest.AddCookie(preAuthCookie)
+	loginResponse := httptest.NewRecorder()
+	mux.ServeHTTP(loginResponse, loginRequest)
+	if loginResponse.Code != http.StatusOK {
+		t.Fatalf("administrator login status = %d, body = %s", loginResponse.Code, loginResponse.Body.String())
+	}
+	var sessionBody adminSessionInfo
+	if err := json.Unmarshal(loginResponse.Body.Bytes(), &sessionBody); err != nil || sessionBody.CSRFToken == "" {
+		t.Fatalf("invalid administrator session response: %s", loginResponse.Body.String())
+	}
+	var sessionCookie *http.Cookie
+	for _, cookie := range loginResponse.Result().Cookies() {
+		if cookie.Name == adminSessionCookie {
+			sessionCookie = cookie
+		}
+	}
+	if sessionCookie == nil {
+		t.Fatal("administrator login did not set a session cookie")
+	}
+	return adminTestSession{cookie: sessionCookie, csrf: sessionBody.CSRFToken}
+}
+
+func sendAdminRequest(t *testing.T, mux http.Handler, method, path, body string, session adminTestSession) *httptest.ResponseRecorder {
+	t.Helper()
+	var reader *strings.Reader
+	if body == "" {
+		reader = strings.NewReader("")
+	} else {
+		reader = strings.NewReader(body)
+	}
+	request := httptest.NewRequest(method, path, reader)
+	request.Header.Set("X-API-Versions", "1")
+	request.AddCookie(session.cookie)
+	if requiresCSRF(method) {
+		request.Header.Set("X-CSRF-Token", session.csrf)
+	}
+	if body != "" {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	return response
+}
+
+func registerTestDevice(t *testing.T, mux http.Handler, name string) *httptest.ResponseRecorder {
+	t.Helper()
+	session := loginTestAdmin(t, mux)
+	return sendAdminRequest(t, mux, http.MethodPost, "/management/devices",
+		`{"name":"`+name+`"}`, session)
 }
 
 func TestVersionMiddlewareCases(t *testing.T) {
@@ -70,15 +165,10 @@ func TestVersionMiddlewareCases(t *testing.T) {
 }
 
 func TestRegistrationAndDeviceAuthentication(t *testing.T) {
-	server := testServer()
+	server := testServer(t)
 	mux := NewMux(server)
 
-	register := httptest.NewRequest(http.MethodPost, "/management/devices",
-		bytes.NewBufferString(`{"name":"virtual-device-1"}`))
-	register.Header.Set("X-API-Versions", "1")
-	register.Header.Set("Authorization", "Bearer stage1-test-admin")
-	registerResponse := httptest.NewRecorder()
-	mux.ServeHTTP(registerResponse, register)
+	registerResponse := registerTestDevice(t, mux, "virtual-device-1")
 	if registerResponse.Code != http.StatusCreated {
 		t.Fatalf("registration status = %d, body = %s", registerResponse.Code, registerResponse.Body.String())
 	}
@@ -117,8 +207,8 @@ func TestRegistrationAndDeviceAuthentication(t *testing.T) {
 	}
 }
 
-func TestUnauthorizedBootstrapRegistration(t *testing.T) {
-	mux := NewMux(testServer())
+func TestLegacyBearerDoesNotAuthorizeAdministrator(t *testing.T) {
+	mux := NewMux(testServer(t))
 	request := httptest.NewRequest(http.MethodPost, "/management/devices",
 		bytes.NewBufferString(`{"name":"forbidden-device"}`))
 	request.Header.Set("X-API-Versions", "1")
@@ -159,15 +249,13 @@ func TestRegistrationErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			server := testServer()
+			server := testServer(t)
 			if tt.repoErr != nil {
 				server.DeviceService = app.NewDeviceService(failingRegistrationRepository{err: tt.repoErr})
 			}
-			request := httptest.NewRequest(http.MethodPost, "/management/devices", bytes.NewBufferString(tt.body))
-			request.Header.Set("X-API-Versions", "1")
-			request.Header.Set("Authorization", "Bearer stage1-test-admin")
-			response := httptest.NewRecorder()
-			NewMux(server).ServeHTTP(response, request)
+			mux := NewMux(server)
+			session := loginTestAdmin(t, mux)
+			response := sendAdminRequest(t, mux, http.MethodPost, "/management/devices", tt.body, session)
 			if response.Code != tt.wantStatus || !bytes.Contains(response.Body.Bytes(), []byte(tt.wantCode)) {
 				t.Fatalf("status = %d, body = %s; want %d and %s", response.Code, response.Body.String(), tt.wantStatus, tt.wantCode)
 			}
@@ -176,13 +264,9 @@ func TestRegistrationErrors(t *testing.T) {
 }
 
 func TestDuplicateRegistration(t *testing.T) {
-	mux := NewMux(testServer())
+	mux := NewMux(testServer(t))
 	for _, want := range []int{http.StatusCreated, http.StatusConflict} {
-		request := httptest.NewRequest(http.MethodPost, "/management/devices", bytes.NewBufferString(`{"name":"duplicate"}`))
-		request.Header.Set("X-API-Versions", "1")
-		request.Header.Set("Authorization", "Bearer stage1-test-admin")
-		response := httptest.NewRecorder()
-		mux.ServeHTTP(response, request)
+		response := registerTestDevice(t, mux, "duplicate")
 		if response.Code != want {
 			t.Fatalf("status = %d, want %d", response.Code, want)
 		}
@@ -202,17 +286,13 @@ func (telemetryRepositoryStub) LatestObservations(context.Context, string) ([]co
 }
 
 func TestGroupedTelemetryRequiresDeviceAuthenticationAndAcknowledgesMessages(t *testing.T) {
-	server := testServer()
+	server := testServer(t)
 	memory := db.NewMemoryDevices()
 	server.DeviceService = app.NewDeviceService(memory)
 	server.Telemetry = app.NewTelemetryService(telemetryRepositoryStub{})
 	mux := NewMux(server)
 
-	register := httptest.NewRequest(http.MethodPost, "/management/devices", bytes.NewBufferString(`{"name":"telemetry-node"}`))
-	register.Header.Set("X-API-Versions", "1")
-	register.Header.Set("Authorization", "Bearer stage1-test-admin")
-	registered := httptest.NewRecorder()
-	mux.ServeHTTP(registered, register)
+	registered := registerTestDevice(t, mux, "telemetry-node")
 	var registration struct {
 		Device struct {
 			ID string `json:"id"`
@@ -254,14 +334,10 @@ func TestGroupedTelemetryRequiresDeviceAuthenticationAndAcknowledgesMessages(t *
 }
 
 func TestTelemetryRejectsUnsupportedContentEncodingAndInvalidBatchItem(t *testing.T) {
-	server := testServer()
+	server := testServer(t)
 	server.Telemetry = app.NewTelemetryService(telemetryRepositoryStub{})
 	mux := NewMux(server)
-	register := httptest.NewRequest(http.MethodPost, "/management/devices", strings.NewReader(`{"name":"decode-node"}`))
-	register.Header.Set("X-API-Versions", "1")
-	register.Header.Set("Authorization", "Bearer stage1-test-admin")
-	registered := httptest.NewRecorder()
-	mux.ServeHTTP(registered, register)
+	registered := registerTestDevice(t, mux, "decode-node")
 	var registration struct {
 		Device struct {
 			ID string `json:"id"`

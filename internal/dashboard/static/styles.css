@@ -1,0 +1,288 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #183229;
+  background: #f2f6f1;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+.site-header,
+main,
+footer {
+  width: min(1120px, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+.site-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem 0 1rem;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0;
+  font-size: clamp(1.7rem, 3vw, 2.5rem);
+}
+
+h2 {
+  margin-bottom: .35rem;
+}
+
+h3 {
+  margin-bottom: .6rem;
+  font-size: 1.05rem;
+}
+
+.eyebrow {
+  margin-bottom: .35rem;
+  color: #47745b;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.notice {
+  max-width: 34rem;
+  margin-bottom: .25rem;
+  color: #445b50;
+  font-size: .92rem;
+}
+
+.panel,
+.device-card,
+.data-section {
+  border: 1px solid #d5e0d6;
+  border-radius: .8rem;
+  background: #fff;
+  box-shadow: 0 3px 14px #1832290a;
+}
+
+.panel {
+  padding: 1.15rem;
+}
+
+.login-panel {
+  max-width: 26rem;
+  margin: 2rem auto;
+}
+
+form {
+  display: grid;
+  gap: .55rem;
+}
+
+input {
+  min-height: 2.6rem;
+  padding: .5rem .65rem;
+  border: 1px solid #aebfb1;
+  border-radius: .35rem;
+  font: inherit;
+}
+
+button {
+  min-height: 2.55rem;
+  padding: .5rem .9rem;
+  border: 0;
+  border-radius: .4rem;
+  color: #fff;
+  background: #286648;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1d5038;
+}
+
+button.secondary {
+  color: #254739;
+  background: #e6eee8;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #85b998;
+  outline-offset: 2px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.2rem 0;
+}
+
+.toolbar h2,
+.toolbar p {
+  margin-bottom: 0;
+}
+
+.poll-setting {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  color: #445b50;
+}
+
+.poll-setting input {
+  width: 5rem;
+  min-height: 2.3rem;
+}
+
+.muted {
+  color: #62756a;
+  font-size: .9rem;
+}
+
+.message {
+  min-height: 1.4rem;
+  color: #8a361e;
+}
+
+.device-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.device-card {
+  overflow: hidden;
+}
+
+.device-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+  padding: 1rem 1.2rem;
+  background: #eaf2eb;
+}
+
+.device-heading h2 {
+  overflow-wrap: anywhere;
+}
+
+.device-heading p {
+  margin: 0;
+  color: #52665a;
+  font-size: .88rem;
+}
+
+.freshness {
+  flex: 0 0 auto;
+  padding: .3rem .55rem;
+  border-radius: 2rem;
+  background: #e0eadf;
+  color: #315a40;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.freshness.stale_data,
+.freshness.no_data {
+  background: #f7ead4;
+  color: #7a5418;
+}
+
+.device-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: .8rem;
+  padding: .9rem;
+}
+
+.data-section {
+  padding: .9rem;
+  box-shadow: none;
+}
+
+.data-section p:last-child,
+.data-section ul:last-child {
+  margin-bottom: 0;
+}
+
+.data-list {
+  display: grid;
+  gap: .65rem;
+  padding: 0;
+  list-style: none;
+}
+
+.data-item {
+  padding-top: .6rem;
+  border-top: 1px solid #e8eee8;
+}
+
+.data-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.data-item p {
+  margin: .25rem 0;
+}
+
+.tag {
+  display: inline-block;
+  margin-right: .3rem;
+  padding: .15rem .4rem;
+  border-radius: .25rem;
+  background: #edf2ed;
+  color: #365845;
+  font-size: .76rem;
+  font-weight: 700;
+}
+
+pre {
+  overflow: auto;
+  max-height: 18rem;
+  padding: .7rem;
+  border-radius: .35rem;
+  background: #f4f7f4;
+  color: #2b4135;
+  font-size: .78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  padding: 1.5rem 0 2.5rem;
+  color: #53665b;
+  font-size: .88rem;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 700px) {
+  .site-header,
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .device-heading {
+    flex-direction: column;
+  }
+}

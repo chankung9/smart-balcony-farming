@@ -1,0 +1,41 @@
+name: Stage 4 management and dashboard
+
+on:
+  push:
+    branches: [feature/phase6-stage4-dashboard]
+    paths:
+      - .github/workflows/stage4-runtime.yml
+      - scripts/verify-stage2-3.ps1
+      - docs/architecture/STAGE4_MANAGEMENT_DASHBOARD.md
+      - compose.yml
+      - Dockerfile
+      - .env.example
+      - go.mod
+      - go.sum
+      - cmd/**
+      - internal/**
+      - migrations/**
+      - openapi.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage4-runtime:
+    if: github.ref == 'refs/heads/feature/phase6-stage4-dashboard'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test backend, authentication, and dashboard
+        run: go test -count=1 ./...
+      - name: Vet backend and dashboard
+        run: go vet ./...
+      - name: Verify administrator sessions and live dashboard APIs with PostgreSQL
+        shell: pwsh
+        run: ./scripts/verify-stage2-3.ps1

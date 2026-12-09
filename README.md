@@ -1,6 +1,6 @@
 # Smart Balcony Farming
 
-**Status:** Backend and virtual-node implementation | **Documentation version:** 0.2 | **Last updated:** 2026-12-10
+**Status:** Backend, virtual-node, and management dashboard implementation | **Documentation version:** 0.3 | **Last updated:** 2026-12-10
 
 A personal IoT engineering project exploring safe, measurable monitoring and
 eventual automation for a small balcony growing area. The repository includes a
@@ -82,6 +82,7 @@ Milestones remain open until their recorded exit criteria are met. See
 
 - [Stage 1 backend foundation](docs/architecture/STAGE1_BACKEND.md)
 - [Stage 2–3 backend data and virtual node](docs/architecture/STAGE2_3_BACKEND_NODE.md)
+- [Stage 4 management API and dashboard](docs/architecture/STAGE4_MANAGEMENT_DASHBOARD.md)
 
 - [Project brief](docs/project/PROJECT_BRIEF.md), [scope](docs/project/PROJECT_SCOPE.md),
   [requirements](docs/project/REQUIREMENTS.md), and [roadmap](docs/project/ROADMAP.md)

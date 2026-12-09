@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"testing"
+
+	"golang.org/x/crypto/bcrypt"
+)
 
 func TestDatabaseURLRequired(t *testing.T) {
 	for _, value := range []string{"", " \t "} {
@@ -10,6 +14,12 @@ func TestDatabaseURLRequired(t *testing.T) {
 		}
 	}
 	t.Setenv("DATABASE_URL", "postgres://localhost/example")
+	hash, err := bcrypt.GenerateFromPassword([]byte("test-admin-password"), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ADMIN_USERNAME", "administrator")
+	t.Setenv("ADMIN_PASSWORD_HASH", string(hash))
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)

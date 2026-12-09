@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Smart Balcony Farming</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div>
+        <p class="eyebrow">Management dashboard</p>
+        <h1>Smart Balcony Farming</h1>
+      </div>
+      <p class="notice">Activity and freshness are derived from reports received by the backend. No recent report does not mean a device is stopped.</p>
+    </header>
+
+    <main>
+      <section id="login-panel" class="panel login-panel" aria-labelledby="login-title">
+        <h2 id="login-title">Administrator sign in</h2>
+        <form id="login-form" method="post">
+          <label for="username">Username</label>
+          <input id="username" name="username" autocomplete="username" required>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button type="submit">Sign in</button>
+        </form>
+        <p id="login-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="dashboard-panel" hidden>
+        <div class="toolbar panel">
+          <div>
+            <h2>Devices</h2>
+            <p id="last-refresh" class="muted">Not refreshed yet</p>
+          </div>
+          <label class="poll-setting" for="poll-seconds">
+            Refresh every
+            <input id="poll-seconds" type="number" min="5" max="300" step="5" value="30">
+            seconds
+          </label>
+          <button id="refresh-button" type="button">Refresh now</button>
+          <button id="logout-button" class="secondary" type="button">Log out</button>
+        </div>
+        <p id="dashboard-message" class="message" role="status" aria-live="polite"></p>
+        <div id="device-list" class="device-list"></div>
+      </section>
+    </main>
+    <footer>
+      <p>Observation provenance is shown per record. Simulation is synthetic, not a physical measurement. Actuation commands and simulated outcomes do not confirm actual water delivery. Reported state is the device’s last report, not a live acknowledgement.</p>
+    </footer>
+  </body>
+</html>

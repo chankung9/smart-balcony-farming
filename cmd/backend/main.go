@@ -24,6 +24,11 @@ func main() {
 		logger.Error("configuration error", "component", "config", "error", err)
 		os.Exit(1)
 	}
+	adminAuth, err := httpapi.NewAdminAuth(cfg.AdminUsername, cfg.AdminPasswordHash, httpapi.AdminSessionTTL)
+	if err != nil {
+		logger.Error("administrator authentication configuration error", "component", "auth", "error", err)
+		os.Exit(1)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -39,11 +44,13 @@ func main() {
 	var readiness httpapi.Readiness
 	var telemetryRepository app.MessageRepository
 	var controlRepository app.ControlRepository
+	var managementService *app.ManagementService
 	if postgres != nil {
 		repository = postgres
 		readiness = postgres
 		telemetryRepository = postgres
 		controlRepository = postgres
+		managementService = app.NewManagementService(postgres)
 	} else {
 		repository = db.NewMemoryDevices()
 	}
@@ -56,12 +63,13 @@ func main() {
 		controlService = app.NewControlService(controlRepository)
 	}
 	handler := httpapi.NewMux(&httpapi.Server{
-		DeviceService:  deviceService,
-		Telemetry:      telemetryService,
-		Control:        controlService,
-		Readiness:      readiness,
-		BootstrapToken: cfg.Stage1BootstrapAdminToken,
-		Logger:         logger,
+		DeviceService: deviceService,
+		Telemetry:     telemetryService,
+		Control:       controlService,
+		Management:    managementService,
+		AdminAuth:     adminAuth,
+		Readiness:     readiness,
+		Logger:        logger,
 	})
 
 	server := &http.Server{
