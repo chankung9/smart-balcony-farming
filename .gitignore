@@ -12,4 +12,5 @@ __pycache__/
 .pio/
 build/
 dist/
+node-data/
 .DS_Store

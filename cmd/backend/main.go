@@ -37,16 +37,28 @@ func main() {
 
 	var repository app.DeviceRepository
 	var readiness httpapi.Readiness
+	var telemetryRepository app.MessageRepository
+	var controlRepository app.ControlRepository
 	if postgres != nil {
 		repository = postgres
 		readiness = postgres
+		telemetryRepository = postgres
+		controlRepository = postgres
 	} else {
 		repository = db.NewMemoryDevices()
 	}
 
 	deviceService := app.NewDeviceService(repository)
+	var telemetryService *app.TelemetryService
+	var controlService *app.ControlService
+	if telemetryRepository != nil {
+		telemetryService = app.NewTelemetryService(telemetryRepository)
+		controlService = app.NewControlService(controlRepository)
+	}
 	handler := httpapi.NewMux(&httpapi.Server{
 		DeviceService:  deviceService,
+		Telemetry:      telemetryService,
+		Control:        controlService,
 		Readiness:      readiness,
 		BootstrapToken: cfg.Stage1BootstrapAdminToken,
 		Logger:         logger,

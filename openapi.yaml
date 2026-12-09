@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Smart Balcony Farming Stage 1 API
+  title: Smart Balcony Farming Backend and Virtual Node API
   version: "1.0.0"
 servers:
   - url: http://localhost:8080
@@ -76,6 +76,146 @@ paths:
           $ref: "#/components/responses/ServerError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /devices/me/telemetry:
+    post:
+      operationId: ingestGroupedTelemetry
+      summary: Persist grouped observation and event messages for the authenticated device
+      security:
+        - deviceBearer: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupedTelemetry"
+      responses:
+        "200":
+          description: Batch processed; inspect each message acknowledgement
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupedAcknowledgement"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "415":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /devices/me/observations/latest:
+    get:
+      operationId: latestDeviceObservations
+      security:
+        - deviceBearer: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+      responses:
+        "200":
+          description: Latest observation per sensor source and metric
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /devices/me/desired-state:
+    get:
+      operationId: getDeviceDesiredState
+      security:
+        - deviceBearer: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+      responses:
+        "200":
+          description: Latest immutable desired policy/configuration snapshot
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /devices/me/reported-state:
+    post:
+      operationId: reportDeviceState
+      security:
+        - deviceBearer: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportedState"
+      responses:
+        "200":
+          description: Actual active state persisted
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /management/devices/{deviceID}/desired-state:
+    put:
+      operationId: publishDeviceDesiredState
+      security:
+        - administratorBearer: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/DeviceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DesiredStateInput"
+      responses:
+        "201":
+          description: Immutable policy/configuration versions and desired revision created
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /management/devices/{deviceID}/reported-state:
+    get:
+      operationId: getDeviceReportedState
+      security:
+        - administratorBearer: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/DeviceID"
+      responses:
+        "200":
+          description: Latest actual state, ordered so stale reports cannot regress it
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "500":
+          $ref: "#/components/responses/ServerError"
 components:
   headers:
     APIVersions:
@@ -84,6 +224,13 @@ components:
         type: string
         example: "1"
   parameters:
+    DeviceID:
+      name: deviceID
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     APIVersions:
       name: X-API-Versions
       in: header
@@ -161,3 +308,105 @@ components:
               type: array
               items:
                 type: integer
+    GroupedTelemetry:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 128
+          items:
+            $ref: "#/components/schemas/TelemetryMessage"
+    TelemetryMessage:
+      type: object
+      required: [message_id, device_id, type, sequence, sent_at]
+      properties:
+        message_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [telemetry, device_event, mixed]
+        sequence:
+          type: integer
+          format: int64
+          minimum: 1
+        sent_at:
+          type: string
+          format: date-time
+        observations:
+          type: array
+          items:
+            type: object
+        events:
+          type: array
+          items:
+            type: object
+    GroupedAcknowledgement:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageAcknowledgement"
+    MessageAcknowledgement:
+      type: object
+      required: [message_id, sequence, status]
+      properties:
+        message_id:
+          type: string
+          format: uuid
+        sequence:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [accepted, duplicate, retryable, rejected, conflict]
+        code:
+          type: string
+    DesiredStateInput:
+      type: object
+      required: [policy, configuration]
+      properties:
+        policy:
+          type: object
+        configuration:
+          type: object
+    ReportedState:
+      type: object
+      required:
+        - desired_revision
+        - policy_version
+        - configuration_version
+        - active_policy_version
+        - active_configuration
+        - reported_at
+        - status
+      properties:
+        desired_revision:
+          type: integer
+          format: int64
+          minimum: 1
+        policy_version:
+          type: integer
+          format: int64
+          minimum: 1
+        configuration_version:
+          type: integer
+          format: int64
+          minimum: 1
+        active_policy_version:
+          type: string
+        active_configuration:
+          type: string
+        reported_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [running]
