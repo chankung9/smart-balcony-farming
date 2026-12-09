@@ -69,89 +69,33 @@ and UUID descending.
 
 ## Local Compose
 
-Docker, Compose, and Go are required for the following PowerShell verification.
-Run it from the repository root in one shell. Do not record or print the shell
-variables or the registration response. This uses URL-safe random local secrets;
-if supplying your own, URL-encode URL components. The two database URLs must
-refer to the same database and credentials, but use different hosts. The example
-uses a new Compose project and volume; an existing PostgreSQL volume keeps its
-original credentials even if the environment changes. No resources are deleted.
+Docker Engine, Compose v2 with `up --wait`, Go (see `go.mod`), and PowerShell 7.4+
+are required for the automated verification. Run the same script used by CI
+from the repository root:
 
 ```powershell
-$env:COMPOSE_PROJECT_NAME = "sbf-stage1-check-" + [guid]::NewGuid().ToString("N")
-$env:POSTGRES_DB = "smart_balcony"
-$env:POSTGRES_USER = "smart"
-$env:POSTGRES_PASSWORD = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
-$env:STAGE1_BOOTSTRAP_ADMIN_TOKEN = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
-$env:COMPOSE_DATABASE_URL = "postgres://${env:POSTGRES_USER}:${env:POSTGRES_PASSWORD}@postgres:5432/${env:POSTGRES_DB}?sslmode=disable"
-$env:DATABASE_URL = "postgres://${env:POSTGRES_USER}:${env:POSTGRES_PASSWORD}@localhost:5432/${env:POSTGRES_DB}?sslmode=disable"
-docker compose up -d postgres
-if ($LASTEXITCODE -ne 0) { throw "PostgreSQL startup failed" }
-# Wait until docker compose ps shows postgres as healthy before migrating.
-docker compose ps
-go run ./cmd/migrate up
-if ($LASTEXITCODE -ne 0) { throw "Migration failed" }
-go run ./cmd/migrate status
-if ($LASTEXITCODE -ne 0) { throw "Migration status failed" }
-docker compose up --build -d backend
-if ($LASTEXITCODE -ne 0) { throw "Backend startup failed" }
+pwsh -NoProfile -File .\scripts\verify-stage1.ps1
 ```
 
-PostgreSQL is published only on the host loopback interface. The persistent
-`postgres_data` volume is not removed by these commands. Secure the local
-environment and do not commit `.env` or other credentials.
+The script uses the existing Compose file, a unique project/volume, and
+cryptographically random temporary credentials held only in its process.
+Ports 5432 and 8080 must be free; PostgreSQL is published on loopback only.
+It waits for PostgreSQL, starts the backend against the clean database, proves
+startup did not create tables, then explicitly runs migration `up` and checks
+`status`. It verifies health/readiness, protected registration, device identity,
+credential separation/rejection, invalid names/duplicates, API version behavior,
+the actual stored SHA-256 token hash, absence of plaintext credentials in a
+database dump, and secret-free application logs. Captured responses, hashes,
+dumps and command logs stay in memory and are not printed or uploaded.
+Any mandatory failure exits nonzero; only assertion summaries are printed.
 
-After startup, the following verifies health, readiness, registration, device
-authentication, version errors, the stored hash and log redaction without
-printing credentials or hashes. It aborts on a failed assertion. The `pg_dump`
-check searches the complete dump in memory and does not print it.
+The [Stage 1 runtime workflow](../../.github/workflows/stage1-runtime.yml) runs
+this procedure on relevant pushes to `feature/phase6-stage1-foundation`, and
+supports manual dispatch once GitHub exposes it (normally after the workflow is
+present on the default branch). It uses a GitHub-hosted Ubuntu runner with a
+15-minute timeout. No deployment or additional test suites run.
 
-```powershell
-Add-Type -AssemblyName System.Net.Http
-$client = [System.Net.Http.HttpClient]::new()
-function Check-Response($method, $path, $version, $bearer, $body, $status, $code) {
-    $request = [System.Net.Http.HttpRequestMessage]::new(
-        [System.Net.Http.HttpMethod]::new($method), "http://localhost:8080$path")
-    if ($version) { [void]$request.Headers.TryAddWithoutValidation("X-API-Versions", $version) }
-    if ($bearer) { $request.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new("Bearer", $bearer) }
-    if ($body) { $request.Content = [System.Net.Http.StringContent]::new($body, [System.Text.Encoding]::UTF8, "application/json") }
-    $response = $client.SendAsync($request).GetAwaiter().GetResult()
-    $content = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
-    if ([int]$response.StatusCode -ne $status) { throw "Unexpected status for $path" }
-    if ($code -and $content.error.code -ne $code) { throw "Unexpected error code for $path" }
-    if ($version -eq "1" -and -not $response.Headers.Contains("X-API-Versions")) { throw "Missing response version" }
-    return $content
-}
-$health = Check-Response GET /health $null $null $null 200 $null
-$ready = Check-Response GET /ready $null $null $null 200 $null
-if ($health.status -ne "ok" -or $ready.database -ne "ready") { throw "Health or readiness failed" }
-$registered = Check-Response POST /management/devices 1 $env:STAGE1_BOOTSTRAP_ADMIN_TOKEN '{"name":"stage1-smoke-device"}' 201 $null
-$token = $registered.credential.token
-if (-not $token -or -not $registered.device.id) { throw "Registration response incomplete" }
-$identity = Check-Response GET /devices/me 1 $token $null 200 $null
-if ($identity.device.id -ne $registered.device.id) { throw "Identity mismatch" }
-[void](Check-Response POST /management/devices 1 "invalid-admin" '{"name":"other"}' 401 "administrator_unauthorized")
-[void](Check-Response POST /management/devices 1 $env:STAGE1_BOOTSTRAP_ADMIN_TOKEN '{"name":" "}' 400 "invalid_device_name")
-[void](Check-Response POST /management/devices 1 $env:STAGE1_BOOTSTRAP_ADMIN_TOKEN '{"name":"stage1-smoke-device"}' 409 "device_conflict")
-[void](Check-Response GET /devices/me 1 "invalid-token" $null 401 "device_unauthorized")
-[void](Check-Response GET /devices/me $null $null $null 400 "api_version_missing")
-[void](Check-Response GET /devices/me "one" $null $null 400 "api_version_malformed")
-$unsupported = Check-Response GET /devices/me 2 $null $null 400 "api_version_unsupported"
-if ($unsupported.error.supported_versions -notcontains 1) { throw "Supported version missing" }
-$sql = "SELECT encode(token_hash, 'base64') FROM device_credentials WHERE device_id = '$($registered.device.id)';"
-$stored = $sql | docker compose exec -T postgres psql -U $env:POSTGRES_USER -d $env:POSTGRES_DB -At
-if ($LASTEXITCODE -ne 0) { throw "Token hash query failed" }
-$sha = [System.Security.Cryptography.SHA256]::Create()
-$expected = [Convert]::ToBase64String($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($token)))
-$sha.Dispose()
-if (($stored | Out-String).Trim() -ne $expected) { throw "Token hash check failed" }
-$dump = docker compose exec -T postgres pg_dump -U $env:POSTGRES_USER -d $env:POSTGRES_DB | Out-String
-if ($LASTEXITCODE -ne 0 -or $dump.Contains($token)) { throw "Database plaintext check failed" }
-$logs = docker compose logs --no-color backend | Out-String
-if ($LASTEXITCODE -ne 0 -or $logs.Contains($token) -or $logs.Contains($env:STAGE1_BOOTSTRAP_ADMIN_TOKEN)) { throw "Log redaction check failed" }
-"Stage 1 smoke checks passed"
-```
-
-Use a fresh project name for another run. If startup, migration, or a check fails,
-stop and investigate rather than treating subsequent checks as passed. Retain or
-remove the isolated resources according to the owner's cleanup policy.
+No cleanup commands delete resources. CI resources disappear with the disposable
+hosted VM. Local runs retain their named Compose project and volume; obtain owner
+approval before destructive cleanup. The prior `sbf-stage1-pm-review` project is
+never targeted. Do not enable shell tracing or print environment variables.

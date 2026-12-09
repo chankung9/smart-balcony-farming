@@ -1,0 +1,38 @@
+name: Stage 1 runtime verification
+
+on:
+  push:
+    branches: [feature/phase6-stage1-foundation]
+    paths:
+      - .github/workflows/stage1-runtime.yml
+      - scripts/verify-stage1.ps1
+      - docs/architecture/STAGE1_BACKEND.md
+      - compose.yml
+      - Dockerfile
+      - .dockerignore
+      - .env.example
+      - go.mod
+      - go.sum
+      - cmd/**
+      - internal/**
+      - migrations/**
+      - openapi.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage1-runtime:
+    if: github.ref == 'refs/heads/feature/phase6-stage1-foundation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify Stage 1 using isolated Compose resources
+        shell: pwsh
+        run: .\scripts\verify-stage1.ps1
