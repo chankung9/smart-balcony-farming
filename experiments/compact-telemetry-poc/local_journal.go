@@ -213,8 +213,22 @@ func OpenLocalJournal(dir string, codec Codec, limits LocalJournalLimits) (*Loca
 	return openLocalJournalWithFaultHook(dir, codec, limits, nil)
 }
 
-func openLocalJournalWithFaultHook(
-	dir string, codec Codec, limits LocalJournalLimits, faultHook func(string) error,
+func OpenLocalJournalForDevice(dir, deviceID string, codec Codec, limits LocalJournalLimits) (*LocalJournal, error) {
+	if _, err := uuidBytes(deviceID); err != nil {
+		return nil, fmt.Errorf("validate device identity: %w", err)
+	}
+	return openLocalJournalWithIdentityAndFaultHook(dir, deviceID, codec, limits, nil)
+}
+
+func openLocalJournalWithFaultHook(dir string, codec Codec, limits LocalJournalLimits, faultHook func(string) error) (*LocalJournal, error) {
+	return openLocalJournalWithIdentityAndFaultHook(dir, "", codec, limits, faultHook)
+}
+
+func openLocalJournalWithIdentityAndFaultHook(
+	dir, initialDeviceID string,
+	codec Codec,
+	limits LocalJournalLimits,
+	faultHook func(string) error,
 ) (*LocalJournal, error) {
 	if codec == nil || codec.Name() == "" || len(codec.Name()) > 255 {
 		return nil, fmt.Errorf("a named storage codec is required")
@@ -225,7 +239,9 @@ func openLocalJournalWithFaultHook(
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create local journal directory: %w", err)
 	}
-	protected, protectionFault, err := openProtectedState(dir, limits.MaxProtectedStateBytes, limits.MaxBufferedRecords)
+	protected, protectionFault, err := openProtectedState(
+		dir, limits.MaxProtectedStateBytes, limits.MaxBufferedRecords, initialDeviceID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1695,7 +1711,7 @@ type protectedStateStore struct {
 	faultHook    func(string) error
 }
 
-func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateStore, string, error) {
+func openProtectedState(dir string, slotSize, maxPending int, initialDeviceID string) (*protectedStateStore, string, error) {
 	path := filepath.Join(dir, "protected-state.bin")
 	_, statErr := os.Stat(path)
 	created := os.IsNotExist(statErr)
@@ -1734,10 +1750,13 @@ func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateSt
 			_ = file.Close()
 			return nil, "", fmt.Errorf("allocate protected state slots: %w", err)
 		}
-		deviceID, err := newUUIDv4()
-		if err != nil {
-			_ = file.Close()
-			return nil, "", err
+		deviceID := initialDeviceID
+		if deviceID == "" {
+			deviceID, err = newUUIDv4()
+			if err != nil {
+				_ = file.Close()
+				return nil, "", err
+			}
 		}
 		store.state = ProtectedState{DeviceID: deviceID, NextSequence: 1}
 		store.generation = 1
@@ -1799,6 +1818,10 @@ func openProtectedState(dir string, slotSize, maxPending int) (*protectedStateSt
 		return nil, "", fmt.Errorf("both persistent protected-state slots are invalid")
 	}
 	store.state, store.generation, store.slot = slots[chosen].state, slots[chosen].generation, chosen
+	if initialDeviceID != "" && store.state.DeviceID != initialDeviceID {
+		_ = file.Close()
+		return nil, "", fmt.Errorf("protected journal identity does not match the registered device")
+	}
 	if (store.generation-1)%2 != uint64(chosen) {
 		_ = file.Close()
 		return nil, "", fmt.Errorf("protected state generation and slot parity disagree")

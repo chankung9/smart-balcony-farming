@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"smart-balcony-farming/internal/app"
@@ -185,5 +186,116 @@ func TestDuplicateRegistration(t *testing.T) {
 		if response.Code != want {
 			t.Fatalf("status = %d, want %d", response.Code, want)
 		}
+	}
+}
+
+type telemetryRepositoryStub struct {
+	duplicate bool
+}
+
+func (r telemetryRepositoryStub) ProcessMessage(context.Context, string, contracts.Message, []byte, []byte) (bool, error) {
+	return r.duplicate, nil
+}
+
+func (telemetryRepositoryStub) LatestObservations(context.Context, string) ([]contracts.Observation, error) {
+	return nil, nil
+}
+
+func TestGroupedTelemetryRequiresDeviceAuthenticationAndAcknowledgesMessages(t *testing.T) {
+	server := testServer()
+	memory := db.NewMemoryDevices()
+	server.DeviceService = app.NewDeviceService(memory)
+	server.Telemetry = app.NewTelemetryService(telemetryRepositoryStub{})
+	mux := NewMux(server)
+
+	register := httptest.NewRequest(http.MethodPost, "/management/devices", bytes.NewBufferString(`{"name":"telemetry-node"}`))
+	register.Header.Set("X-API-Versions", "1")
+	register.Header.Set("Authorization", "Bearer stage1-test-admin")
+	registered := httptest.NewRecorder()
+	mux.ServeHTTP(registered, register)
+	var registration struct {
+		Device struct {
+			ID string `json:"id"`
+		} `json:"device"`
+		Credential struct {
+			Token string `json:"token"`
+		} `json:"credential"`
+	}
+	if err := json.Unmarshal(registered.Body.Bytes(), &registration); err != nil {
+		t.Fatal(err)
+	}
+	if registration.Device.ID == "" || registration.Credential.Token == "" {
+		t.Fatal("device registration did not return credentials")
+	}
+
+	messageID := "4597f088-6069-4c77-aeb1-12c4d2c927fd"
+	body := `{"messages":[{"message_id":"` + messageID + `","device_id":"` + registration.Device.ID +
+		`","type":"telemetry","sequence":1,"sent_at":"2020-01-01T00:00:00Z","observations":[` +
+		`{"metric":"soil_water_content","value":0.2,"unit":"m3/m3","timestamp":"2020-01-01T00:00:00Z",` +
+		`"provider_id":"virtual-node","source_type":"simulation","quality_status":"valid",` +
+		`"spatial_context":{"site_id":"balcony","support":"container"},"temporal_resolution":"PT15M"}]}]}`
+	request := httptest.NewRequest(http.MethodPost, "/devices/me/telemetry", strings.NewReader(body))
+	request.Header.Set("X-API-Versions", "1")
+	request.Header.Set("Authorization", "Bearer "+registration.Credential.Token)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || response.Header().Get("X-API-Versions") != "1" ||
+		!bytes.Contains(response.Body.Bytes(), []byte(`"status":"accepted"`)) {
+		t.Fatalf("grouped telemetry response = %d %s", response.Code, response.Body.String())
+	}
+
+	request = httptest.NewRequest(http.MethodPost, "/devices/me/telemetry", strings.NewReader(body))
+	request.Header.Set("X-API-Versions", "1")
+	response = httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated telemetry status = %d", response.Code)
+	}
+}
+
+func TestTelemetryRejectsUnsupportedContentEncodingAndInvalidBatchItem(t *testing.T) {
+	server := testServer()
+	server.Telemetry = app.NewTelemetryService(telemetryRepositoryStub{})
+	mux := NewMux(server)
+	register := httptest.NewRequest(http.MethodPost, "/management/devices", strings.NewReader(`{"name":"decode-node"}`))
+	register.Header.Set("X-API-Versions", "1")
+	register.Header.Set("Authorization", "Bearer stage1-test-admin")
+	registered := httptest.NewRecorder()
+	mux.ServeHTTP(registered, register)
+	var registration struct {
+		Device struct {
+			ID string `json:"id"`
+		} `json:"device"`
+		Credential struct {
+			Token string `json:"token"`
+		} `json:"credential"`
+	}
+	if err := json.Unmarshal(registered.Body.Bytes(), &registration); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name     string
+		body     string
+		encoding string
+		status   int
+		wantCode string
+	}{
+		{"unsupported encoding", `{"messages":[]}`, "gzip", http.StatusUnsupportedMediaType, "unsupported_encoding"},
+		{"invalid uuid", `{"messages":[{"message_id":"bad","device_id":"` + registration.Device.ID +
+			`","type":"telemetry","sequence":1,"sent_at":"2020-01-01T00:00:00Z"}]}`, "", http.StatusOK, "invalid_message"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "/devices/me/telemetry", strings.NewReader(test.body))
+			request.Header.Set("X-API-Versions", "1")
+			request.Header.Set("Authorization", "Bearer "+registration.Credential.Token)
+			if test.encoding != "" {
+				request.Header.Set("Content-Encoding", test.encoding)
+			}
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, request)
+			if response.Code != test.status || !bytes.Contains(response.Body.Bytes(), []byte(test.wantCode)) {
+				t.Fatalf("status=%d body=%s, want status %d and %s", response.Code, response.Body.String(), test.status, test.wantCode)
+			}
+		})
 	}
 }

@@ -1,0 +1,46 @@
+name: Stage 2-3 backend and virtual node
+
+on:
+  push:
+    branches: [feature/phase6-stage2-3-backend-node]
+    paths:
+      - .github/workflows/stage2-3-runtime.yml
+      - scripts/verify-stage2-3.ps1
+      - docs/architecture/STAGE2_3_BACKEND_NODE.md
+      - compose.yml
+      - Dockerfile
+      - .env.example
+      - go.mod
+      - go.sum
+      - cmd/**
+      - internal/**
+      - migrations/**
+      - experiments/compact-telemetry-poc/**
+      - openapi.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage2-3-runtime:
+    if: github.ref == 'refs/heads/feature/phase6-stage2-3-backend-node'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test backend and node
+        run: go test -count=1 ./...
+      - name: Regress compact telemetry journal
+        working-directory: experiments/compact-telemetry-poc
+        run: go test -count=1 ./...
+      - name: Regress closed-loop simulation and water balance
+        working-directory: experiments/closed-loop-simulation-poc
+        run: go test -count=1 ./...
+      - name: Verify real PostgreSQL, HTTP, and autonomous node integration
+        shell: pwsh
+        run: ./scripts/verify-stage2-3.ps1

@@ -1,4 +1,4 @@
-.PHONY: test vet build migrate-up migrate-down migrate-status compose-up compose-down
+.PHONY: test vet build migrate-up migrate-down migrate-status compose-up compose-down node
 
 test:
 	go test -count=1 ./...
@@ -7,7 +7,10 @@ vet:
 	go vet ./...
 
 build:
-	go build ./cmd/backend
+	go build ./cmd/backend ./cmd/virtual-node
+
+node:
+	go run ./cmd/virtual-node
 
 migrate-up:
 	go run ./cmd/migrate up

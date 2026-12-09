@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type Observation struct {
@@ -34,7 +36,97 @@ type Message struct {
 	Type         string        `json:"type"`
 	Sequence     int64         `json:"sequence"`
 	Observations []Observation `json:"observations,omitempty"`
+	Events       []DeviceEvent `json:"events,omitempty"`
 	SentAt       time.Time     `json:"sent_at"`
+}
+
+type DeviceEvent struct {
+	EventType  string         `json:"event_type"`
+	OccurredAt time.Time      `json:"occurred_at"`
+	Payload    map[string]any `json:"payload"`
+}
+
+type GroupedTelemetry struct {
+	Messages []Message `json:"messages"`
+}
+
+type MessageAcknowledgement struct {
+	MessageID string `json:"message_id"`
+	Sequence  int64  `json:"sequence"`
+	Status    string `json:"status"`
+	Code      string `json:"code,omitempty"`
+}
+
+type GroupedAcknowledgement struct {
+	Messages []MessageAcknowledgement `json:"messages"`
+}
+
+type Policy struct {
+	PolicyID   string             `json:"policy_id"`
+	Version    string             `json:"version"`
+	Parameters map[string]float64 `json:"parameters"`
+	Rules      []PolicyRule       `json:"rules"`
+}
+
+type PolicyRule struct {
+	ID        string          `json:"id"`
+	Condition PolicyCondition `json:"condition"`
+	Actions   []PolicyAction  `json:"actions"`
+}
+
+type PolicyCondition struct {
+	Metric    string `json:"metric"`
+	Operator  string `json:"operator"`
+	Parameter string `json:"parameter"`
+}
+
+type PolicyAction struct {
+	Actuator          string `json:"actuator"`
+	DurationParameter string `json:"duration_parameter"`
+}
+
+type SafetyConfiguration struct {
+	MaxPumpDurationSeconds int     `json:"max_pump_duration_seconds"`
+	MaxDailyDeliveredL     float64 `json:"max_daily_delivered_l"`
+	MinimumCooldownMinutes int     `json:"minimum_cooldown_minutes"`
+}
+
+type WaterBalanceConfiguration struct {
+	VolumeL       float64 `json:"volume_l"`
+	AreaM2        float64 `json:"area_m2"`
+	CapacityVWC   float64 `json:"capacity_vwc"`
+	SaturationVWC float64 `json:"saturation_vwc"`
+	InitialVWC    float64 `json:"initial_vwc"`
+}
+
+type NodeConfiguration struct {
+	Model              WaterBalanceConfiguration `json:"model"`
+	StepMinutes        int                       `json:"step_minutes"`
+	ETMMDay            float64                   `json:"et_mm_day"`
+	RainMMDay          float64                   `json:"rain_mm_day"`
+	FlowRateLPerMinute float64                   `json:"flow_rate_l_per_minute"`
+	Safety             SafetyConfiguration       `json:"safety"`
+	ProviderID         string                    `json:"provider_id"`
+	SiteID             string                    `json:"site_id"`
+	SpatialSupport     string                    `json:"spatial_support"`
+}
+
+type DesiredState struct {
+	Revision             int64             `json:"revision"`
+	PolicyVersion        int64             `json:"policy_version"`
+	ConfigurationVersion int64             `json:"configuration_version"`
+	Policy               Policy            `json:"policy"`
+	Configuration        NodeConfiguration `json:"configuration"`
+}
+
+type ReportedState struct {
+	DesiredRevision      int64     `json:"desired_revision"`
+	PolicyVersion        int64     `json:"policy_version"`
+	ConfigurationVersion int64     `json:"configuration_version"`
+	ActivePolicyVersion  string    `json:"active_policy_version"`
+	ActiveConfiguration  string    `json:"active_configuration"`
+	ReportedAt           time.Time `json:"reported_at"`
+	Status               string    `json:"status"`
 }
 
 var temporalResolutionPattern = regexp.MustCompile(`^P(?:[1-9][0-9]*D|T[1-9][0-9]*[HMS])$`)
@@ -93,6 +185,89 @@ func (o Observation) Validate() (time.Time, error) {
 		return time.Time{}, fmt.Errorf("invalid observation timestamp: %w", err)
 	}
 	return timestamp, nil
+}
+
+func (m Message) Validate() error {
+	id, err := uuid.Parse(m.MessageID)
+	if err != nil || id.Version() != 4 || id.Variant() != uuid.RFC4122 {
+		return fmt.Errorf("message_id must be an RFC 4122 UUIDv4")
+	}
+	deviceID, err := uuid.Parse(m.DeviceID)
+	if err != nil || deviceID.Version() != 4 || deviceID.Variant() != uuid.RFC4122 {
+		return fmt.Errorf("device_id must be an RFC 4122 UUIDv4")
+	}
+	if m.Sequence < 1 {
+		return fmt.Errorf("sequence must be positive")
+	}
+	if m.SentAt.IsZero() {
+		return fmt.Errorf("sent_at is required")
+	}
+	switch m.Type {
+	case "telemetry", "device_event", "mixed":
+	default:
+		return fmt.Errorf("unsupported message type %q", m.Type)
+	}
+	if len(m.Observations) > 256 || len(m.Events) > 256 || len(m.Observations)+len(m.Events) == 0 {
+		return fmt.Errorf("message must contain between 1 and 256 observations or events")
+	}
+	if m.Type == "telemetry" && len(m.Observations) == 0 ||
+		m.Type == "device_event" && len(m.Events) == 0 ||
+		m.Type == "mixed" && (len(m.Observations) == 0 || len(m.Events) == 0) {
+		return fmt.Errorf("message contents do not match its type")
+	}
+	for i := range m.Observations {
+		if _, err := m.Observations[i].Validate(); err != nil {
+			return fmt.Errorf("observation %d: %w", i, err)
+		}
+	}
+	for i, event := range m.Events {
+		if strings.TrimSpace(event.EventType) == "" || len(event.EventType) > 128 {
+			return fmt.Errorf("event %d has an invalid event_type", i)
+		}
+		if event.OccurredAt.IsZero() {
+			return fmt.Errorf("event %d has no occurred_at timestamp", i)
+		}
+		if event.Payload == nil {
+			return fmt.Errorf("event %d payload is required", i)
+		}
+	}
+	return nil
+}
+
+func (p Policy) Validate() error {
+	if strings.TrimSpace(p.PolicyID) == "" || strings.TrimSpace(p.Version) == "" ||
+		len(p.Parameters) == 0 || len(p.Rules) == 0 {
+		return fmt.Errorf("policy_id, version, parameters, and rules are required")
+	}
+	for name, value := range p.Parameters {
+		if strings.TrimSpace(name) == "" || math.IsNaN(value) || math.IsInf(value, 0) {
+			return fmt.Errorf("policy parameter names and values must be finite")
+		}
+	}
+	ids := make(map[string]bool, len(p.Rules))
+	for _, rule := range p.Rules {
+		if strings.TrimSpace(rule.ID) == "" || ids[rule.ID] || rule.Condition.Metric != "soil_water_content" {
+			return fmt.Errorf("policy rule IDs must be unique and use soil_water_content")
+		}
+		ids[rule.ID] = true
+		switch rule.Condition.Operator {
+		case "<", "<=", "==", "!=", ">=", ">":
+		default:
+			return fmt.Errorf("policy comparison operator is unsupported")
+		}
+		threshold, ok := p.Parameters[rule.Condition.Parameter]
+		if !ok || threshold < 0 || threshold > 1 || len(rule.Actions) == 0 {
+			return fmt.Errorf("policy condition threshold or actions are invalid")
+		}
+		for _, action := range rule.Actions {
+			duration, ok := p.Parameters[action.DurationParameter]
+			if action.Actuator != "water_pump" || !ok || duration <= 0 ||
+				duration > 86400 || math.Trunc(duration) != duration {
+				return fmt.Errorf("policy action is invalid")
+			}
+		}
+	}
+	return nil
 }
 
 func nonEmptyString(value any) string {
