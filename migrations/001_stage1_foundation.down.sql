@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS device_reported_states;
+DROP TABLE IF EXISTS device_desired_states;
+DROP TABLE IF EXISTS configuration_versions;
+DROP TABLE IF EXISTS policy_versions;
+DROP TABLE IF EXISTS device_events;
+DROP TABLE IF EXISTS observations;
+DROP TABLE IF EXISTS ingested_messages;
+DROP TABLE IF EXISTS device_credentials;
+DROP TABLE IF EXISTS devices;
+DROP FUNCTION IF EXISTS reject_history_mutation();
