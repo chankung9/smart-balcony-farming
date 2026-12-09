@@ -1,0 +1,116 @@
+openapi: 3.1.0
+info:
+  title: Smart Balcony Farming Stage 1 API
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: Process is healthy
+  /ready:
+    get:
+      operationId: readiness
+      responses:
+        "200":
+          description: Database is ready
+        "503":
+          description: Database is unavailable
+  /management/devices:
+    post:
+      operationId: registerDevice
+      summary: Register a device with the Stage 1 bootstrap administrator credential
+      security:
+        - administratorBearer: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+      responses:
+        "201":
+          description: Device and one-time plaintext bearer credential
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /devices/me:
+    get:
+      operationId: deviceIdentity
+      summary: Return identity for an authenticated device
+      security:
+        - deviceBearer: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+      responses:
+        "200":
+          description: Authenticated device identity
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+components:
+  parameters:
+    APIVersions:
+      name: X-API-Versions
+      in: header
+      required: true
+      schema:
+        type: string
+        example: "1"
+  securitySchemes:
+    administratorBearer:
+      type: http
+      scheme: bearer
+    deviceBearer:
+      type: http
+      scheme: bearer
+  responses:
+    BadVersionOrPayload:
+      description: Structured API error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Structured authentication error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: Structured identity conflict
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            supported_versions:
+              type: array
+              items:
+                type: integer

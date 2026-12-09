@@ -80,6 +80,8 @@ Milestones remain open until their recorded exit criteria are met. See
 
 ## Repository navigation
 
+- [Stage 1 backend foundation](docs/architecture/STAGE1_BACKEND.md)
+
 - [Project brief](docs/project/PROJECT_BRIEF.md), [scope](docs/project/PROJECT_SCOPE.md),
   [requirements](docs/project/REQUIREMENTS.md), and [roadmap](docs/project/ROADMAP.md)
 - [System overview](docs/architecture/SYSTEM_OVERVIEW.md),
