@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -19,11 +20,14 @@ type Config struct {
 func Load() (Config, error) {
 	cfg := Config{
 		HTTPAddress:               env("HTTP_ADDR", ":8080"),
-		DatabaseURL:               env("DATABASE_URL", "postgres://smart:smart@localhost:5432/smart_balcony?sslmode=disable"),
+		DatabaseURL:               os.Getenv("DATABASE_URL"),
 		Stage1BootstrapAdminToken: os.Getenv("STAGE1_BOOTSTRAP_ADMIN_TOKEN"),
 		ReadTimeout:               15 * time.Second,
 		WriteTimeout:              15 * time.Second,
 		ShutdownTimeout:           10 * time.Second,
+	}
+	if strings.TrimSpace(cfg.DatabaseURL) == "" {
+		return Config{}, fmt.Errorf("DATABASE_URL is required")
 	}
 	var err error
 	if cfg.ReadTimeout, err = durationEnv("HTTP_READ_TIMEOUT", cfg.ReadTimeout); err != nil {

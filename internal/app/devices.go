@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"smart-balcony-farming/internal/contracts"
 	"strings"
+	"unicode/utf8"
 )
 
 type DeviceRepository interface {
@@ -24,8 +25,8 @@ func NewDeviceService(repository DeviceRepository) *DeviceService {
 
 func (s *DeviceService) Register(ctx context.Context, name string) (contracts.Device, string, error) {
 	name = strings.TrimSpace(name)
-	if name == "" {
-		return contracts.Device{}, "", ErrDeviceConflict
+	if name == "" || !utf8.ValidString(name) || strings.ContainsRune(name, '\x00') {
+		return contracts.Device{}, "", ErrInvalidDeviceName
 	}
 	token, err := secureToken()
 	if err != nil {

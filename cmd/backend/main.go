@@ -21,7 +21,7 @@ func main() {
 
 	cfg, err := config.Load()
 	if err != nil {
-		logger.Error("configuration error", "component", "config")
+		logger.Error("configuration error", "component", "config", "error", err)
 		os.Exit(1)
 	}
 

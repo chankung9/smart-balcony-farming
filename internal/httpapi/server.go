@@ -79,8 +79,12 @@ func (s *Server) registerDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	device, plaintextToken, err := s.DeviceService.Register(r.Context(), request.Name)
+	if errors.Is(err, app.ErrInvalidDeviceName) {
+		writeError(w, http.StatusBadRequest, "invalid_device_name", "device name is invalid")
+		return
+	}
 	if errors.Is(err, app.ErrDeviceConflict) {
-		writeError(w, http.StatusConflict, "device_conflict", "device identity is invalid or already exists")
+		writeError(w, http.StatusConflict, "device_conflict", "device identity already exists")
 		return
 	}
 	if err != nil {

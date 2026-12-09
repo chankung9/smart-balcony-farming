@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"smart-balcony-farming/internal/app"
 	"smart-balcony-farming/internal/contracts"
@@ -60,9 +61,17 @@ func (d *PostgreSQL) RegisterDevice(ctx context.Context, name string, tokenHash 
 		return err
 	})
 	if err != nil {
-		return contracts.Device{}, err
+		return contracts.Device{}, registrationError(err)
 	}
 	return device, nil
+}
+
+func registrationError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "devices_name_key" {
+		return app.ErrDeviceConflict
+	}
+	return err
 }
 
 func (d *PostgreSQL) AuthenticateDevice(ctx context.Context, tokenHash []byte) (contracts.Device, error) {

@@ -41,12 +41,19 @@ paths:
       responses:
         "201":
           description: Device and one-time plaintext bearer credential
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
         "400":
           $ref: "#/components/responses/BadVersionOrPayload"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
           $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /devices/me:
     get:
       operationId: deviceIdentity
@@ -58,11 +65,24 @@ paths:
       responses:
         "200":
           description: Authenticated device identity
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
         "400":
           $ref: "#/components/responses/BadVersionOrPayload"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 components:
+  headers:
+    APIVersions:
+      description: Selected API version, present when the request version is accepted
+      schema:
+        type: string
+        example: "1"
   parameters:
     APIVersions:
       name: X-API-Versions
@@ -81,18 +101,45 @@ components:
   responses:
     BadVersionOrPayload:
       description: Structured API error
+      headers:
+        X-API-Versions:
+          $ref: "#/components/headers/APIVersions"
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     Unauthorized:
       description: Structured authentication error
+      headers:
+        X-API-Versions:
+          $ref: "#/components/headers/APIVersions"
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     Conflict:
       description: Structured identity conflict
+      headers:
+        X-API-Versions:
+          $ref: "#/components/headers/APIVersions"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ServerError:
+      description: Unexpected server error
+      headers:
+        X-API-Versions:
+          $ref: "#/components/headers/APIVersions"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unavailable:
+      description: Database unavailable
+      headers:
+        X-API-Versions:
+          $ref: "#/components/headers/APIVersions"
       content:
         application/json:
           schema:
