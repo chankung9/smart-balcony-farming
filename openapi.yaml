@@ -19,14 +19,148 @@ paths:
           description: Database is ready
         "503":
           description: Database is unavailable
-  /management/devices:
-    post:
-      operationId: registerDevice
-      summary: Register a device with the Stage 1 bootstrap administrator credential
-      security:
-        - administratorBearer: []
+  /management/csrf:
+    get:
+      operationId: createLoginCSRFToken
+      summary: Create a short-lived CSRF token for administrator login
       parameters:
         - $ref: "#/components/parameters/APIVersions"
+      responses:
+        "200":
+          description: CSRF token and HttpOnly SameSite=Strict cookie valid for five minutes
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CSRFToken"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /management/session:
+    get:
+      operationId: getAdministratorSession
+      summary: Return the current administrator session
+      security:
+        - administratorSession: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+      responses:
+        "200":
+          description: Current administrator identity, CSRF token, and expiry
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdministratorSession"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: loginAdministrator
+      summary: Create an administrator session
+      security:
+        - csrfToken: []
+          loginCSRFCookie: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/CSRFToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdministratorCredentials"
+      responses:
+        "200":
+          description: Administrator session cookie and synchronizer CSRF token
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdministratorSession"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: logoutAdministrator
+      summary: Revoke the current administrator session
+      security:
+        - administratorSession: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/CSRFToken"
+      responses:
+        "204":
+          description: Session revoked and cookie expired
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /management/devices:
+    get:
+      operationId: listManagedDevices
+      summary: List devices and report-derived freshness assessments
+      security:
+        - administratorSession: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Device identity and last-ingestion freshness (not a live connection signal)
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices]
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ManagedDevice"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: registerDevice
+      summary: Register a device with the administrator session
+      security:
+        - administratorSession: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/CSRFToken"
       requestBody:
         required: true
         content:
@@ -44,12 +178,133 @@ paths:
           headers:
             X-API-Versions:
               $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceRegistration"
         "400":
           $ref: "#/components/responses/BadVersionOrPayload"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /management/devices/{deviceID}:
+    get:
+      operationId: getManagedDevice
+      summary: Get device identity and report-derived freshness
+      security:
+        - administratorSession: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/DeviceID"
+      responses:
+        "200":
+          description: Device identity and latest accepted message time
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedDevice"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /management/devices/{deviceID}/observations/latest:
+    get:
+      operationId: getManagedLatestObservations
+      security:
+        - administratorSession: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/DeviceID"
+      responses:
+        "200":
+          description: Latest observation per sensor source and metric
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedObservations"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /management/devices/{deviceID}/observations:
+    get:
+      operationId: getManagedObservationHistory
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/DeviceID"
+        - $ref: "#/components/parameters/HistoryLimit"
+      security:
+        - administratorSession: []
+      responses:
+        "200":
+          description: Observation history ordered by observed and ingestion time
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedObservations"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /management/devices/{deviceID}/events:
+    get:
+      operationId: getManagedEventHistory
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/DeviceID"
+        - $ref: "#/components/parameters/HistoryLimit"
+      security:
+        - administratorSession: []
+      responses:
+        "200":
+          description: Actuator, safety, and fault event history
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceEventHistory"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/ServerError"
         "503":
@@ -65,6 +320,14 @@ paths:
       responses:
         "200":
           description: Authenticated device identity
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [device]
+                properties:
+                  device:
+                    $ref: "#/components/schemas/Device"
           headers:
             X-API-Versions:
               $ref: "#/components/headers/APIVersions"
@@ -122,12 +385,21 @@ paths:
       responses:
         "200":
           description: Latest observation per sensor source and metric
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Observations"
         "400":
           $ref: "#/components/responses/BadVersionOrPayload"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /devices/me/desired-state:
     get:
       operationId: getDeviceDesiredState
@@ -138,14 +410,23 @@ paths:
       responses:
         "200":
           description: Latest immutable desired policy/configuration snapshot
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesiredState"
         "400":
           $ref: "#/components/responses/BadVersionOrPayload"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/BadVersionOrPayload"
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /devices/me/reported-state:
     post:
       operationId: reportDeviceState
@@ -162,6 +443,18 @@ paths:
       responses:
         "200":
           description: Actual active state persisted
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: accepted
         "400":
           $ref: "#/components/responses/BadVersionOrPayload"
         "401":
@@ -170,14 +463,45 @@ paths:
           $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /management/devices/{deviceID}/desired-state:
-    put:
-      operationId: publishDeviceDesiredState
+    get:
+      operationId: getManagedDesiredState
       security:
-        - administratorBearer: []
+        - administratorSession: []
       parameters:
         - $ref: "#/components/parameters/APIVersions"
         - $ref: "#/components/parameters/DeviceID"
+      responses:
+        "200":
+          description: Latest immutable policy/configuration snapshot
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesiredState"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: publishDeviceDesiredState
+      security:
+        - administratorSession: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/DeviceID"
+        - $ref: "#/components/parameters/CSRFToken"
       requestBody:
         required: true
         content:
@@ -187,35 +511,114 @@ paths:
       responses:
         "201":
           description: Immutable policy/configuration versions and desired revision created
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesiredState"
         "400":
           $ref: "#/components/responses/BadVersionOrPayload"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
-          $ref: "#/components/responses/BadVersionOrPayload"
+          $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/BadVersionOrPayload"
         "500":
           $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /management/devices/{deviceID}/desired-state/history:
+    get:
+      operationId: getManagedDesiredStateHistory
+      security:
+        - administratorSession: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/DeviceID"
+        - $ref: "#/components/parameters/HistoryLimit"
+      responses:
+        "200":
+          description: Immutable desired-state, policy, and configuration revisions
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesiredStateHistory"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /management/devices/{deviceID}/reported-state:
     get:
       operationId: getDeviceReportedState
       security:
-        - administratorBearer: []
+        - administratorSession: []
       parameters:
         - $ref: "#/components/parameters/APIVersions"
         - $ref: "#/components/parameters/DeviceID"
       responses:
         "200":
           description: Latest actual state, ordered so stale reports cannot regress it
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportedState"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/BadVersionOrPayload"
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /management/devices/{deviceID}/reconciliation:
+    get:
+      operationId: getDeviceReconciliation
+      security:
+        - administratorSession: []
+      parameters:
+        - $ref: "#/components/parameters/APIVersions"
+        - $ref: "#/components/parameters/DeviceID"
+      responses:
+        "200":
+          description: Desired and last-reported state comparison; not a live device acknowledgement
+          headers:
+            X-API-Versions:
+              $ref: "#/components/headers/APIVersions"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reconciliation"
+        "400":
+          $ref: "#/components/responses/BadVersionOrPayload"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 components:
   headers:
     APIVersions:
@@ -238,10 +641,35 @@ components:
       schema:
         type: string
         example: "1"
+    CSRFToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema:
+        type: string
+    HistoryLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
   securitySchemes:
-    administratorBearer:
-      type: http
-      scheme: bearer
+    administratorSession:
+      type: apiKey
+      in: cookie
+      name: sbf_admin_session
+      description: Server-side session cookie; HttpOnly, SameSite=Strict, Secure over HTTPS, and expires after eight hours.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+    loginCSRFCookie:
+      type: apiKey
+      in: cookie
+      name: sbf_admin_csrf
+      description: Short-lived HttpOnly SameSite=Strict cookie paired with the bootstrap token header during login.
     deviceBearer:
       type: http
       scheme: bearer
@@ -283,7 +711,25 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     Unavailable:
-      description: Database unavailable
+      description: Required backend service is unavailable
+      headers:
+        X-API-Versions:
+          $ref: "#/components/headers/APIVersions"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Administrator request failed CSRF validation
+      headers:
+        X-API-Versions:
+          $ref: "#/components/headers/APIVersions"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Requested device or state does not exist
       headers:
         X-API-Versions:
           $ref: "#/components/headers/APIVersions"
@@ -308,6 +754,147 @@ components:
               type: array
               items:
                 type: integer
+    CSRFToken:
+      type: object
+      required: [csrf_token]
+      properties:
+        csrf_token:
+          type: string
+    AdministratorCredentials:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          writeOnly: true
+    AdministratorSession:
+      type: object
+      required: [username, csrf_token, expires_at]
+      properties:
+        username:
+          type: string
+        csrf_token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+    ManagedDevice:
+      type: object
+      required: [id, name, status, created_at, freshness_assessment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, disabled]
+          description: Administrative device status, not current connectivity.
+        created_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+        seconds_since_last_seen:
+          type: integer
+          minimum: 0
+        freshness_assessment:
+          type: string
+          enum: [no_data, recent_activity, stale_data]
+          description: Derived from last ingested message; not a live connection state.
+    ManagedObservations:
+      type: object
+      required: [observations]
+      properties:
+        observations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ObservationHistoryItem"
+    ObservationHistoryItem:
+      type: object
+      required: [id, observation, ingested_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        observation:
+          $ref: "#/components/schemas/Observation"
+        ingested_at:
+          type: string
+          format: date-time
+    DeviceEventHistory:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceEventHistoryItem"
+    DeviceEventHistoryItem:
+      type: object
+      required: [id, event_type, occurred_at, ingested_at, payload]
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+        ingested_at:
+          type: string
+          format: date-time
+        payload:
+          type: object
+          additionalProperties: true
+    DesiredState:
+      type: object
+      required: [revision, policy_version, configuration_version, policy, configuration]
+      properties:
+        revision:
+          type: integer
+          format: int64
+        policy_version:
+          type: integer
+          format: int64
+        configuration_version:
+          type: integer
+          format: int64
+        policy:
+          $ref: "#/components/schemas/Policy"
+        configuration:
+          $ref: "#/components/schemas/NodeConfiguration"
+    DesiredStateHistory:
+      type: object
+      required: [states]
+      properties:
+        states:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/DesiredState"
+              - type: object
+                required: [created_at]
+                properties:
+                  created_at:
+                    type: string
+                    format: date-time
+    Reconciliation:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [not_configured, awaiting_report, reported_mismatch, reconciled]
+        desired:
+          $ref: "#/components/schemas/DesiredState"
+        reported:
+          $ref: "#/components/schemas/ReportedState"
     GroupedTelemetry:
       type: object
       required: [messages]
@@ -374,9 +961,153 @@ components:
       required: [policy, configuration]
       properties:
         policy:
-          type: object
+          $ref: "#/components/schemas/Policy"
         configuration:
+          $ref: "#/components/schemas/NodeConfiguration"
+    Device:
+      type: object
+      required: [id, name, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, disabled]
+        created_at:
+          type: string
+          format: date-time
+    DeviceRegistration:
+      type: object
+      required: [device, credential]
+      properties:
+        device:
+          $ref: "#/components/schemas/Device"
+        credential:
           type: object
+          required: [token]
+          properties:
+            token:
+              type: string
+              description: Plaintext device bearer token, returned once at registration.
+    Observations:
+      type: object
+      required: [observations]
+      properties:
+        observations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Observation"
+    Observation:
+      type: object
+      required: [metric, value, unit, timestamp, provider_id, source_type, quality_status, spatial_context, temporal_resolution]
+      properties:
+        metric:
+          type: string
+        value:
+          type: [number, "null"]
+        unit:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        provider_id:
+          type: string
+        source_type:
+          type: string
+          enum: [simulation, mock, sensor, external_api]
+        quality_status:
+          type: string
+          enum: [valid, missing, invalid, unsupported]
+        spatial_context:
+          type: object
+          additionalProperties: true
+        temporal_resolution:
+          type: string
+    Policy:
+      type: object
+      required: [policy_id, version, parameters, rules]
+      properties:
+        policy_id:
+          type: string
+        version:
+          type: string
+        parameters:
+          type: object
+          additionalProperties:
+            type: number
+        rules:
+          type: array
+          items:
+            type: object
+            required: [id, condition, actions]
+            properties:
+              id:
+                type: string
+              condition:
+                type: object
+                required: [metric, operator, parameter]
+                properties:
+                  metric:
+                    type: string
+                  operator:
+                    type: string
+                  parameter:
+                    type: string
+              actions:
+                type: array
+                items:
+                  type: object
+                  required: [actuator, duration_parameter]
+                  properties:
+                    actuator:
+                      type: string
+                    duration_parameter:
+                      type: string
+    NodeConfiguration:
+      type: object
+      required: [model, step_minutes, et_mm_day, rain_mm_day, flow_rate_l_per_minute, safety, provider_id, site_id, spatial_support]
+      properties:
+        model:
+          type: object
+          required: [volume_l, area_m2, capacity_vwc, saturation_vwc, initial_vwc]
+          properties:
+            volume_l:
+              type: number
+            area_m2:
+              type: number
+            capacity_vwc:
+              type: number
+            saturation_vwc:
+              type: number
+            initial_vwc:
+              type: number
+        step_minutes:
+          type: integer
+        et_mm_day:
+          type: number
+        rain_mm_day:
+          type: number
+        flow_rate_l_per_minute:
+          type: number
+        safety:
+          type: object
+          required: [max_pump_duration_seconds, max_daily_delivered_l, minimum_cooldown_minutes]
+          properties:
+            max_pump_duration_seconds:
+              type: integer
+            max_daily_delivered_l:
+              type: number
+            minimum_cooldown_minutes:
+              type: integer
+        provider_id:
+          type: string
+        site_id:
+          type: string
+        spatial_support:
+          type: string
     ReportedState:
       type: object
       required:

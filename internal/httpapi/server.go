@@ -12,6 +12,7 @@ import (
 
 	"smart-balcony-farming/internal/app"
 	"smart-balcony-farming/internal/contracts"
+	"smart-balcony-farming/internal/dashboard"
 )
 
 type Readiness interface {
@@ -19,12 +20,13 @@ type Readiness interface {
 }
 
 type Server struct {
-	DeviceService  *app.DeviceService
-	Telemetry      *app.TelemetryService
-	Control        *app.ControlService
-	Readiness      Readiness
-	BootstrapToken string
-	Logger         interface {
+	DeviceService *app.DeviceService
+	Telemetry     *app.TelemetryService
+	Control       *app.ControlService
+	Management    *app.ManagementService
+	AdminAuth     *AdminAuth
+	Readiness     Readiness
+	Logger        interface {
 		Info(string, ...any)
 		Error(string, ...any)
 	}
@@ -35,22 +37,29 @@ func NewMux(server *Server) http.Handler {
 	mux.HandleFunc("/health", server.health)
 	mux.HandleFunc("/ready", server.ready)
 
-	management := http.HandlerFunc(server.registerDevice)
-	publishDesired := http.HandlerFunc(server.publishDesiredState)
-	reportedState := http.HandlerFunc(server.getReportedState)
+	mux.Handle("/management/csrf", versionedManagement(http.HandlerFunc(server.adminCSRF)))
+	mux.Handle("/management/session", versionedManagement(http.HandlerFunc(server.adminSession)))
+	mux.Handle("/management/devices", versionedManagement(http.HandlerFunc(server.managementDevices)))
+	mux.Handle("/management/devices/{deviceID}", versionedManagement(http.HandlerFunc(server.managedDevice)))
+	mux.Handle("/management/devices/{deviceID}/observations/latest", versionedManagement(http.HandlerFunc(server.managedLatestObservations)))
+	mux.Handle("/management/devices/{deviceID}/observations", versionedManagement(http.HandlerFunc(server.managedObservationHistory)))
+	mux.Handle("/management/devices/{deviceID}/events", versionedManagement(http.HandlerFunc(server.managedEventHistory)))
+	mux.Handle("/management/devices/{deviceID}/desired-state", versionedManagement(http.HandlerFunc(server.managedDesiredState)))
+	mux.Handle("/management/devices/{deviceID}/desired-state/history", versionedManagement(http.HandlerFunc(server.managedDesiredStateHistory)))
+	mux.Handle("/management/devices/{deviceID}/reported-state", versionedManagement(http.HandlerFunc(server.getReportedState)))
+	mux.Handle("/management/devices/{deviceID}/reconciliation", versionedManagement(http.HandlerFunc(server.deviceReconciliation)))
+
 	device := http.HandlerFunc(server.deviceMe)
 	telemetry := http.HandlerFunc(server.ingestTelemetry)
 	latestObservations := http.HandlerFunc(server.latestObservations)
 	desiredState := http.HandlerFunc(server.getDesiredState)
 	reportState := http.HandlerFunc(server.reportState)
-	mux.Handle("/management/devices", VersionMiddleware(management))
-	mux.Handle("/management/devices/{deviceID}/desired-state", VersionMiddleware(publishDesired))
-	mux.Handle("/management/devices/{deviceID}/reported-state", VersionMiddleware(reportedState))
 	mux.Handle("/devices/me", VersionMiddleware(device))
 	mux.Handle("/devices/me/telemetry", VersionMiddleware(telemetry))
 	mux.Handle("/devices/me/observations/latest", VersionMiddleware(latestObservations))
 	mux.Handle("/devices/me/desired-state", VersionMiddleware(desiredState))
 	mux.Handle("/devices/me/reported-state", VersionMiddleware(reportState))
+	mux.Handle("/", dashboard.Handler())
 	return mux
 }
 
@@ -71,49 +80,6 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ready", "database": "ready"})
-}
-
-func (s *Server) registerDevice(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method is not allowed")
-		return
-	}
-	if s.Readiness == nil {
-		writeError(w, http.StatusServiceUnavailable, "database_unavailable", "device registration requires the PostgreSQL database")
-		return
-	}
-	adminToken, ok := bearerToken(r)
-	if !ok || s.BootstrapToken == "" || !constantTimeEqual(adminToken, s.BootstrapToken) {
-		writeError(w, http.StatusUnauthorized, "administrator_unauthorized", "administrator credential is invalid")
-		return
-	}
-	var request struct {
-		Name string `json:"name"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_payload", "request body must be valid JSON")
-		return
-	}
-	device, plaintextToken, err := s.DeviceService.Register(r.Context(), request.Name)
-	if errors.Is(err, app.ErrInvalidDeviceName) {
-		writeError(w, http.StatusBadRequest, "invalid_device_name", "device name is invalid")
-		return
-	}
-	if errors.Is(err, app.ErrDeviceConflict) {
-		writeError(w, http.StatusConflict, "device_conflict", "device identity already exists")
-		return
-	}
-	if err != nil {
-		s.Logger.Error("device registration failed", "component", "devices")
-		writeError(w, http.StatusInternalServerError, "internal_error", "device registration failed")
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]any{
-		"device": contractJSON(device),
-		"credential": map[string]any{
-			"token": plaintextToken,
-		},
-	})
 }
 
 func (s *Server) deviceMe(w http.ResponseWriter, r *http.Request) {
@@ -247,14 +213,17 @@ func (s *Server) publishDesiredState(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method is not allowed")
 		return
 	}
+	if !s.authenticateAdministrator(w, r) {
+		return
+	}
 	if s.Control == nil {
 		writeError(w, http.StatusServiceUnavailable, "database_unavailable", "desired state management requires PostgreSQL")
 		return
 	}
-	if !s.authenticateAdministrator(w, r) {
+	deviceID, ok := managementDeviceID(w, r)
+	if !ok {
 		return
 	}
-	deviceID := r.PathValue("deviceID")
 	var request struct {
 		Policy        contracts.Policy            `json:"policy"`
 		Configuration contracts.NodeConfiguration `json:"configuration"`
@@ -285,15 +254,25 @@ func (s *Server) getReportedState(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method is not allowed")
 		return
 	}
+	if !s.authenticateAdministrator(w, r) {
+		return
+	}
 	if s.Control == nil {
 		writeError(w, http.StatusServiceUnavailable, "database_unavailable", "reported state requires PostgreSQL")
 		return
 	}
-	if !s.authenticateAdministrator(w, r) {
+	deviceID, ok := managementDeviceID(w, r)
+	if !ok {
 		return
 	}
-	state, err := s.Control.LatestReported(r.Context(), r.PathValue("deviceID"))
+	state, err := s.Control.LatestReported(r.Context(), deviceID)
 	if errors.Is(err, app.ErrDesiredStateMissing) {
+		if s.Management != nil {
+			if _, deviceErr := s.Management.Device(r.Context(), deviceID); deviceErr != nil {
+				s.writeManagementError(w, deviceErr, "managed device lookup failed")
+				return
+			}
+		}
 		writeError(w, http.StatusNotFound, "reported_state_missing", "no reported state is available")
 		return
 	}
@@ -325,9 +304,23 @@ func (s *Server) authenticateDevice(w http.ResponseWriter, r *http.Request) (con
 }
 
 func (s *Server) authenticateAdministrator(w http.ResponseWriter, r *http.Request) bool {
-	token, ok := bearerToken(r)
-	if !ok || s.BootstrapToken == "" || !constantTimeEqual(token, s.BootstrapToken) {
-		writeError(w, http.StatusUnauthorized, "administrator_unauthorized", "administrator credential is invalid")
+	if s.AdminAuth == nil {
+		writeError(w, http.StatusServiceUnavailable, "administrator_auth_unavailable", "administrator authentication is not configured")
+		return false
+	}
+	cookie, err := r.Cookie(adminSessionCookie)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "administrator_unauthorized", "administrator session is required")
+		return false
+	}
+	session, ok := s.AdminAuth.session(cookie.Value)
+	if !ok {
+		clearAdminCookie(w, r, adminSessionCookie)
+		writeError(w, http.StatusUnauthorized, "administrator_unauthorized", "administrator session is invalid or expired")
+		return false
+	}
+	if requiresCSRF(r.Method) && !validCSRF(session.CSRFToken, r.Header.Get("X-CSRF-Token")) {
+		writeError(w, http.StatusForbidden, "csrf_failed", "a valid CSRF token is required")
 		return false
 	}
 	return true
@@ -378,17 +371,6 @@ func bearerToken(r *http.Request) (string, bool) {
 	}
 	token := strings.TrimSpace(strings.TrimPrefix(authorization, "Bearer "))
 	return token, token != ""
-}
-
-func constantTimeEqual(left, right string) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	var result byte
-	for i := range left {
-		result |= left[i] ^ right[i]
-	}
-	return result == 0
 }
 
 func contractJSON(device contracts.Device) contracts.Device {

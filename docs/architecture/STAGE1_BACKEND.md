@@ -2,10 +2,11 @@
 
 ## Scope
 
-Stage 1 implements the modular Go backend boundary, PostgreSQL foundation,
-API version middleware, bootstrap administrator registration, and per-device
-bearer authentication. It does not implement telemetry ingestion, synchronization,
-policy management, dashboard sessions, or reconciliation.
+Stage 1 established the modular Go backend boundary, PostgreSQL foundation,
+API version middleware, device registration, and per-device bearer
+authentication. Its temporary bootstrap administrator bearer mechanism was
+replaced by the Stage 4 single-administrator session boundary documented in
+[Stage 4](./STAGE4_MANAGEMENT_DASHBOARD.md).
 
 ## Packages
 
@@ -32,10 +33,9 @@ context, and temporal resolution. Existing experiment packages are not modified.
 - Process health: `/health`
 - Database readiness: `/ready`
 
-The registration operation requires both `X-API-Versions: 1` and an administrator
-bearer credential supplied through `STAGE1_BOOTSTRAP_ADMIN_TOKEN`. It is a Stage
-1 bootstrap mechanism only. The full I01 dashboard login/session replaces it in
-Stage 4.
+Device registration requires `X-API-Versions: 1`, a valid administrator
+session, and a CSRF token on this implementation. The original Stage 1
+bootstrap environment variable and bearer authentication are no longer used.
 
 ## Authentication
 
@@ -89,11 +89,10 @@ database dump, and secret-free application logs. Captured responses, hashes,
 dumps and command logs stay in memory and are not printed or uploaded.
 Any mandatory failure exits nonzero; only assertion summaries are printed.
 
-The [Stage 1 runtime workflow](../../.github/workflows/stage1-runtime.yml) runs
-this procedure on relevant pushes to `feature/phase6-stage1-foundation`, and
-supports manual dispatch once GitHub exposes it (normally after the workflow is
-present on the default branch). It uses a GitHub-hosted Ubuntu runner with a
-15-minute timeout. No deployment or additional test suites run.
+The [Stage 1 runtime workflow](../../.github/workflows/stage1-runtime.yml)
+records evidence for the original Stage 1 baseline, before the administrator
+authentication boundary was replaced. Current administrator-session and
+management verification runs through the [Stage 4 workflow](../../.github/workflows/stage4-runtime.yml).
 
 No cleanup commands delete resources. CI resources disappear with the disposable
 hosted VM. Local runs retain their named Compose project and volume; obtain owner

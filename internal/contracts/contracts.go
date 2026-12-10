@@ -129,6 +129,38 @@ type ReportedState struct {
 	Status               string    `json:"status"`
 }
 
+type ManagedDevice struct {
+	Device
+	LastSeenAt           *time.Time `json:"last_seen_at,omitempty"`
+	SecondsSinceLastSeen *int64     `json:"seconds_since_last_seen,omitempty"`
+	FreshnessAssessment  string     `json:"freshness_assessment"`
+}
+
+type ObservationHistoryItem struct {
+	ID          string      `json:"id"`
+	Observation Observation `json:"observation"`
+	IngestedAt  time.Time   `json:"ingested_at"`
+}
+
+type EventHistoryItem struct {
+	ID         string         `json:"id"`
+	EventType  string         `json:"event_type"`
+	OccurredAt time.Time      `json:"occurred_at"`
+	IngestedAt time.Time      `json:"ingested_at"`
+	Payload    map[string]any `json:"payload"`
+}
+
+type DesiredStateHistoryItem struct {
+	DesiredState
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type Reconciliation struct {
+	Status   string         `json:"status"`
+	Desired  *DesiredState  `json:"desired,omitempty"`
+	Reported *ReportedState `json:"reported,omitempty"`
+}
+
 var temporalResolutionPattern = regexp.MustCompile(`^P(?:[1-9][0-9]*D|T[1-9][0-9]*[HMS])$`)
 
 func (o Observation) Validate() (time.Time, error) {

@@ -23,7 +23,7 @@ function Query-Database([string]$sql) {
     ) "PostgreSQL assertion query"
 }
 
-function Send-Request([string]$method, [string]$path, [string]$token, [string]$body = "", [string]$version = "1") {
+function Send-Request([string]$method, [string]$path, [string]$token, [string]$body = "", [string]$version = "1", [string]$csrf = "") {
     $request = [System.Net.Http.HttpRequestMessage]::new(
         [System.Net.Http.HttpMethod]::new($method), "http://localhost:8080$path")
     $response = $null
@@ -32,6 +32,7 @@ function Send-Request([string]$method, [string]$path, [string]$token, [string]$b
         if ($token) {
             $request.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new("Bearer", $token)
         }
+        if ($csrf) { [void]$request.Headers.TryAddWithoutValidation("X-CSRF-Token", $csrf) }
         if ($body) {
             $request.Content = [System.Net.Http.StringContent]::new(
                 $body, [System.Text.Encoding]::UTF8, "application/json")
@@ -58,6 +59,21 @@ function Send-Request([string]$method, [string]$path, [string]$token, [string]$b
         if ($response) { $response.Dispose() }
         $request.Dispose()
     }
+}
+
+function Send-AdminRequest([string]$method, [string]$path, [string]$body = "") {
+    $csrf = ""
+    if ($method -in @("POST", "PUT", "PATCH", "DELETE")) { $csrf = $script:adminCsrf }
+    return Send-Request $method $path "" $body "1" $csrf
+}
+
+function Login-Admin {
+    $csrfResponse = Send-Request GET /management/csrf "" ""
+    Require ($csrfResponse.Status -eq 200 -and $csrfResponse.Body.csrf_token) "Administrator login CSRF bootstrap failed"
+    $credentials = @{ username = $env:ADMIN_USERNAME; password = $script:adminPassword } | ConvertTo-Json -Compress
+    $login = Send-Request POST /management/session "" $credentials "1" $csrfResponse.Body.csrf_token
+    Require ($login.Status -eq 200 -and $login.Body.csrf_token) "Administrator login failed"
+    $script:adminCsrf = $login.Body.csrf_token
 }
 
 function Start-Backend {
@@ -109,7 +125,10 @@ function Run-Node([int]$steps, [int]$delaySeconds, [string]$label) {
 $repositoryRoot = (Get-Location).Path
 Require (Test-Path (Join-Path $repositoryRoot "compose.yml")) "Run this script from the repository root"
 Add-Type -AssemblyName System.Net.Http
-$httpClient = [System.Net.Http.HttpClient]::new()
+$cookieContainer = [System.Net.CookieContainer]::new()
+$httpHandler = [System.Net.Http.HttpClientHandler]::new()
+$httpHandler.CookieContainer = $cookieContainer
+$httpClient = [System.Net.Http.HttpClient]::new($httpHandler)
 $httpClient.Timeout = [TimeSpan]::FromSeconds(5)
 $backendProcess = $null
 $backendLogs = @()
@@ -127,7 +146,12 @@ try {
     $env:POSTGRES_DB = "smart_balcony"
     $env:POSTGRES_USER = "smart"
     $env:POSTGRES_PASSWORD = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
-    $env:STAGE1_BOOTSTRAP_ADMIN_TOKEN = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+    $env:ADMIN_USERNAME = "stage4-integration-admin"
+    $script:adminPassword = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).TrimEnd("=").Replace("+", "-").Replace("/", "_")
+    $env:ADMIN_PASSWORD_HASH = $script:adminPassword | & go run ./cmd/admin-password-hash 2>&1 | Out-String
+    Require ($LASTEXITCODE -eq 0 -and $env:ADMIN_PASSWORD_HASH.Trim().StartsWith('$2')) "Administrator bcrypt hash generation failed"
+    $env:ADMIN_PASSWORD_HASH = $env:ADMIN_PASSWORD_HASH.Trim()
+    $script:adminCsrf = ""
     $env:COMPOSE_DATABASE_URL = "postgres://smart:$($env:POSTGRES_PASSWORD)@postgres:5432/smart_balcony?sslmode=disable"
     $env:DATABASE_URL = "postgres://smart:$($env:POSTGRES_PASSWORD)@localhost:5432/smart_balcony?sslmode=disable"
 
@@ -155,6 +179,15 @@ try {
     Start-Backend
     Write-Output "PASS: explicit PostgreSQL migrations 1-2 and HTTP/database readiness"
 
+    $unauthorized = Send-Request GET /management/devices "untrusted-admin-token" ""
+    Require ($unauthorized.Status -eq 401) "Legacy administrator bearer credential granted management access"
+    Login-Admin
+    $session = Send-AdminRequest GET /management/session
+    Require ($session.Status -eq 200 -and $session.Body.username -eq $env:ADMIN_USERNAME) "Administrator session could not be queried"
+    $csrfRejected = Send-Request POST /management/devices "" '{"name":"csrf-must-be-required"}'
+    Require ($csrfRejected.Status -eq 403 -and $csrfRejected.Body.error.code -eq "csrf_failed") "Management mutation without CSRF was accepted"
+    Write-Output "PASS: bcrypt administrator login, server-side session, bearer separation, and CSRF enforcement"
+
     foreach ($case in @(
         @{ Version = $null; Code = "api_version_missing" },
         @{ Version = "one"; Code = "api_version_malformed" },
@@ -163,7 +196,7 @@ try {
         $result = Send-Request GET /devices/me "" "" $case.Version
         Require ($result.Status -eq 400 -and $result.Body.error.code -eq $case.Code) "API version rejection failed"
     }
-    $registration = Send-Request POST /management/devices $env:STAGE1_BOOTSTRAP_ADMIN_TOKEN '{"name":"stage23-virtual-node"}'
+    $registration = Send-AdminRequest POST /management/devices '{"name":"stage23-virtual-node"}'
     Require ($registration.Status -eq 201) "Protected device registration failed"
     $deviceID = [guid]::Parse($registration.Body.device.id).ToString()
     $env:DEVICE_ID = $deviceID
@@ -186,7 +219,7 @@ try {
         provider_id = "virtual-node"; site_id = "balcony"; spatial_support = "whole_container_soil_volume"
     }
     $desiredBody = @{ policy = $policy; configuration = $configuration } | ConvertTo-Json -Depth 20 -Compress
-    $desired = Send-Request PUT "/management/devices/$deviceID/desired-state" $env:STAGE1_BOOTSTRAP_ADMIN_TOKEN $desiredBody
+    $desired = Send-AdminRequest PUT "/management/devices/$deviceID/desired-state" $desiredBody
     Require ($desired.Status -eq 201 -and $desired.Body.revision -eq 1) "Desired policy/configuration publication failed"
 
     Run-Node 4 1 "node-online"
@@ -194,10 +227,34 @@ try {
     $observationCount = [int](Query-Database "SELECT count(*) FROM observations WHERE device_id = '$deviceID';")
     $eventCount = [int](Query-Database "SELECT count(*) FROM device_events WHERE device_id = '$deviceID';")
     Require ($messageCount -ge 1 -and $observationCount -ge 1 -and $eventCount -ge 1) "Node did not persist observation and actuation event telemetry"
-    $reported = Send-Request GET "/management/devices/$deviceID/reported-state" $env:STAGE1_BOOTSTRAP_ADMIN_TOKEN
+    $reported = Send-AdminRequest GET "/management/devices/$deviceID/reported-state"
     Require ($reported.Status -eq 200 -and $reported.Body.desired_revision -eq 1 -and
         $reported.Body.active_policy_version -eq "1.0.0") "Node did not report its actual active policy"
     Write-Output "PASS: real Go virtual node, HTTP ingestion, autonomous actuation, policy activation/reporting"
+
+    $dashboard = Send-Request GET / "" ""
+    $dashboardScript = Send-Request GET /app.js "" ""
+    Require ($dashboard.Status -eq 200 -and $dashboard.RawBody.Contains("Administrator sign in")) "Embedded dashboard did not load"
+    Require ($dashboardScript.Status -eq 200 -and $dashboardScript.RawBody.Contains("/management/devices?limit=100")) "Dashboard does not fetch management APIs"
+    $managedDevices = Send-AdminRequest GET /management/devices
+    Require ($managedDevices.Status -eq 200 -and @($managedDevices.Body.devices | Where-Object { $_.id -eq $deviceID }).Count -eq 1) "Dashboard device API did not return the registered device"
+    $managedDevice = Send-AdminRequest GET "/management/devices/$deviceID"
+    $managedDesired = Send-AdminRequest GET "/management/devices/$deviceID/desired-state"
+    $managedLatest = Send-AdminRequest GET "/management/devices/$deviceID/observations/latest"
+    $managedHistory = Send-AdminRequest GET "/management/devices/$deviceID/observations?limit=20"
+    $managedEvents = Send-AdminRequest GET "/management/devices/$deviceID/events?limit=20"
+    $reconciliation = Send-AdminRequest GET "/management/devices/$deviceID/reconciliation"
+    $desiredHistory = Send-AdminRequest GET "/management/devices/$deviceID/desired-state/history?limit=20"
+    Require ($managedDevice.Status -eq 200 -and $managedDevice.Body.freshness_assessment -eq "recent_activity") "Management device identity/freshness API returned unexpected data"
+    Require ($managedDesired.Status -eq 200 -and $managedDesired.Body.revision -eq 1) "Management desired-state API did not return the published policy"
+    $managedLatestObservations = @($managedLatest.Body.observations)
+    Require ($managedLatest.Status -eq 200 -and $managedLatestObservations.Count -gt 0) "Management latest-observation API returned no data"
+    Require ($managedLatestObservations[0].observation.source_type -eq "simulation") "Management latest-observation API did not return synthetic node data"
+    Require ($managedHistory.Status -eq 200 -and @($managedHistory.Body.observations).Count -gt 0) "Management observation-history API returned no data"
+    Require ($managedEvents.Status -eq 200 -and @($managedEvents.Body.events).Count -gt 0) "Management event-history API returned no data"
+    Require ($reconciliation.Status -eq 200 -and $reconciliation.Body.status -eq "reconciled") "Management reconciliation API did not match desired/reported state"
+    Require ($desiredHistory.Status -eq 200 -and @($desiredHistory.Body.states).Count -gt 0) "Policy/configuration history API returned no data"
+    Write-Output "PASS: embedded dashboard and management APIs return persisted PostgreSQL-backed device, observation, event, policy, and reconciliation data"
 
     $storedBatch = Query-Database "SELECT json_build_object('messages', json_agg(payload ORDER BY device_sequence))::text FROM ingested_messages WHERE device_id = '$deviceID';"
     $replay = Send-Request POST /devices/me/telemetry $env:DEVICE_TOKEN $storedBatch
@@ -233,10 +290,11 @@ try {
     $beforeOutage = [int](Query-Database "SELECT count(*) FROM ingested_messages WHERE device_id = '$deviceID';")
     Run-Node 2 1 "node-offline"
     Start-Backend
+    Login-Admin
     Run-Node 1 0 "node-reconnect"
     $afterReconnect = [int](Query-Database "SELECT count(*) FROM ingested_messages WHERE device_id = '$deviceID';")
     Require ($afterReconnect -ge ($beforeOutage + 3)) "Buffered offline messages did not synchronize after reconnect"
-    $reported = Send-Request GET "/management/devices/$deviceID/reported-state" $env:STAGE1_BOOTSTRAP_ADMIN_TOKEN
+    $reported = Send-AdminRequest GET "/management/devices/$deviceID/reported-state"
     Require ($reported.Status -eq 200 -and $reported.Body.desired_revision -eq 1) "Reported state was lost during reconnect"
     Write-Output "PASS: autonomous offline steps retained telemetry and backlog synchronized after reconnect"
 
@@ -248,11 +306,16 @@ try {
     foreach ($path in $backendLogs + $nodeLogs) {
         if (Test-Path $path) { $logs += Get-Content $path -Raw }
     }
-    Require (-not $logs.Contains($env:DEVICE_TOKEN) -and -not $logs.Contains($env:STAGE1_BOOTSTRAP_ADMIN_TOKEN)) "Credential found in process logs"
+    Require (-not $logs.Contains($env:DEVICE_TOKEN) -and -not $logs.Contains($script:adminPassword) -and
+        -not $logs.Contains($env:ADMIN_PASSWORD_HASH)) "Credential found in process logs"
     Write-Output "PASS: registered credential stored as SHA-256 and secrets absent from logs"
-    Write-Output "Stage 2-3 integrated runtime verification passed"
+    $logout = Send-AdminRequest DELETE /management/session
+    Require ($logout.Status -eq 204) "Administrator logout failed"
+    Require ((Send-Request GET /management/session "" "").Status -eq 401) "Administrator session remained valid after logout"
+    Write-Output "PASS: administrator logout revokes the server-side session"
+    Write-Output "Stage 2-4 integrated runtime verification passed"
 } catch {
-    Write-Error "Stage 2-3 runtime verification failed: $($_.Exception.Message)"
+    Write-Error "Stage 2-4 runtime verification failed: $($_.Exception.Message)"
     exit 1
 } finally {
     Stop-Backend

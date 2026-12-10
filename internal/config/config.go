@@ -9,25 +9,30 @@ import (
 )
 
 type Config struct {
-	HTTPAddress               string
-	DatabaseURL               string
-	Stage1BootstrapAdminToken string
-	ReadTimeout               time.Duration
-	WriteTimeout              time.Duration
-	ShutdownTimeout           time.Duration
+	HTTPAddress       string
+	DatabaseURL       string
+	AdminUsername     string
+	AdminPasswordHash string
+	ReadTimeout       time.Duration
+	WriteTimeout      time.Duration
+	ShutdownTimeout   time.Duration
 }
 
 func Load() (Config, error) {
 	cfg := Config{
-		HTTPAddress:               env("HTTP_ADDR", ":8080"),
-		DatabaseURL:               os.Getenv("DATABASE_URL"),
-		Stage1BootstrapAdminToken: os.Getenv("STAGE1_BOOTSTRAP_ADMIN_TOKEN"),
-		ReadTimeout:               15 * time.Second,
-		WriteTimeout:              15 * time.Second,
-		ShutdownTimeout:           10 * time.Second,
+		HTTPAddress:       env("HTTP_ADDR", ":8080"),
+		DatabaseURL:       os.Getenv("DATABASE_URL"),
+		AdminUsername:     os.Getenv("ADMIN_USERNAME"),
+		AdminPasswordHash: os.Getenv("ADMIN_PASSWORD_HASH"),
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		ShutdownTimeout:   10 * time.Second,
 	}
 	if strings.TrimSpace(cfg.DatabaseURL) == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
+	}
+	if strings.TrimSpace(cfg.AdminUsername) == "" || cfg.AdminPasswordHash == "" {
+		return Config{}, fmt.Errorf("ADMIN_USERNAME and ADMIN_PASSWORD_HASH are required")
 	}
 	var err error
 	if cfg.ReadTimeout, err = durationEnv("HTTP_READ_TIMEOUT", cfg.ReadTimeout); err != nil {

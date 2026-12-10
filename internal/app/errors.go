@@ -14,4 +14,5 @@ var (
 	ErrInvalidPolicy        = errors.New("invalid policy")
 	ErrInvalidConfiguration = errors.New("invalid node configuration")
 	ErrInvalidReportedState = errors.New("invalid reported state")
+	ErrInvalidQueryLimit    = errors.New("query limit is outside the supported range")
 )

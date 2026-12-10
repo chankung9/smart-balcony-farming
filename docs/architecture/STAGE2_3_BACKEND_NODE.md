@@ -30,11 +30,11 @@ Device operations use the registered device bearer token:
   snapshot. `POST /devices/me/reported-state` submits the actual active
   versions.
 
-The Stage 1 bootstrap administrator bearer credential protects
+The Stage 4 administrator session protects management APIs, including
 `PUT /management/devices/{deviceID}/desired-state` and
-`GET /management/devices/{deviceID}/reported-state`. Dashboard session
-authentication remains a later-stage concern. Policy and configuration
-snapshots, desired revisions, and reported-state history are append-only;
+`GET /management/devices/{deviceID}/reported-state`. Device operations retain
+separate bearer authentication. Policy and configuration snapshots, desired
+revisions, and reported-state history are append-only;
 publication creates new monotonically versioned snapshots rather than edits.
 Reported-state queries order by desired revision before ingestion time so a
 stale report cannot replace a newer active revision.
