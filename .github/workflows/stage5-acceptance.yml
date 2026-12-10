@@ -1,0 +1,42 @@
+name: Stage 5 final integrated acceptance
+
+on:
+  push:
+    branches: [feature/phase6-stage5-e2e-acceptance]
+    paths:
+      - .github/workflows/stage5-acceptance.yml
+      - scripts/verify-stage2-3.ps1
+      - docs/architecture/STAGE5_ACCEPTANCE.md
+      - docs/architecture/STAGE2_3_BACKEND_NODE.md
+      - docs/architecture/STAGE4_MANAGEMENT_DASHBOARD.md
+      - compose.yml
+      - Dockerfile
+      - .env.example
+      - go.mod
+      - go.sum
+      - cmd/**
+      - internal/**
+      - migrations/**
+      - openapi.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage5-acceptance:
+    if: github.ref == 'refs/heads/feature/phase6-stage5-e2e-acceptance'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test backend, virtual node, authentication, and dashboard
+        run: go test -count=1 ./...
+      - name: Vet backend and virtual node
+        run: go vet ./...
+      - name: Run five-day PostgreSQL and HTTP acceptance
+        run: pwsh -NoProfile -File ./scripts/verify-stage2-3.ps1

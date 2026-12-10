@@ -87,8 +87,9 @@ active.
 
 Focused Go tests cover canonical idempotency inputs, partial acknowledgements,
 R06 identity persistence, desired-state validation, local safety, and operation
-while the backend is unavailable. The Stage 2–3 Actions workflow also runs the
-real HTTP + PostgreSQL integration procedure in
-[`scripts/verify-stage2-3.ps1`](../../scripts/verify-stage2-3.ps1), including
-registration, policy activation/reporting, replay, out-of-order data, offline
-buffering, and reconnect synchronization.
+while the backend is unavailable. The original Stage 2–3 runtime acceptance was
+performed with
+[`scripts/verify-stage2-3.ps1`](../../scripts/verify-stage2-3.ps1); that harness
+now drives the final 480-step Stage 5 acceptance. See
+[`STAGE5_ACCEPTANCE.md`](STAGE5_ACCEPTANCE.md) for the current command, CI
+workflow, scenarios, and evidence mapping.
