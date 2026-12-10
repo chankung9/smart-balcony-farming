@@ -168,8 +168,10 @@ function Start-FinalNode {
     $stdout = Join-Path $workDirectory "stage5-node.log"
     $stderr = Join-Path $workDirectory "stage5-node.err"
     $script:nodeLogPath = $stdout
-    $script:nodeProcess = Start-Process -FilePath $nodeBinary -WorkingDirectory $repositoryRoot `
+    $process = Start-Process -FilePath $nodeBinary -WorkingDirectory $repositoryRoot `
         -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    Require ($null -ne $process) "Virtual node process did not start"
+    $script:nodeProcess = $process
     $script:nodeLogs += @($stdout, $stderr)
 }
 
@@ -639,7 +641,8 @@ FOR EACH ROW EXECUTE FUNCTION sbf_stage5_rollback_probe();
     Write-Output "PASS: administrator logout revokes the server-side session"
     Write-Output "PASS S01-S16: Stage 5 five-day integrated acceptance completed; simulation does not establish physical-device behavior"
 } catch {
-    Write-Error "Stage 5 integrated acceptance failed: $($_.Exception.Message)"
+    $failure = $_
+    Write-Error "Stage 5 integrated acceptance failed at line $($failure.InvocationInfo.ScriptLineNumber): $($failure.Exception.Message)"
     exit 1
 } finally {
     Stop-Node
