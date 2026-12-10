@@ -81,7 +81,8 @@ go vet ./...
 pwsh -NoProfile -File .\scripts\verify-stage2-3.ps1
 ```
 
-The Stage 4 Actions workflow runs the same commands on the assigned feature
-branch. Its integration script verifies session login/logout and CSRF,
-management authorization, device/API data, and the existing virtual-node
-runtime flow against a clean PostgreSQL database.
+The Stage 4 Actions run recorded the original focused checks on its assigned
+feature branch. The final Stage 5 workflow reuses and extends the integration
+harness with a continuous 480-step PostgreSQL/HTTP virtual-node run; see
+[`STAGE5_ACCEPTANCE.md`](STAGE5_ACCEPTANCE.md) for the current workflow and
+evidence mapping.
