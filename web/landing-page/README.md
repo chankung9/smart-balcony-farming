@@ -49,9 +49,9 @@ deployment actions with a `github-pages` environment.
 
 An administrator must first verify that enabling Pages will not replace an
 existing deployment, then select **GitHub Actions** as the Pages source in
-repository settings. The intended URL is
-`https://chankung9.github.io/smart-balcony-farming/`; it is not guaranteed
-available until the workflow has completed and the URL has been verified.
+repository settings. The public URL,
+`https://chankung9.github.io/smart-balcony-farming/`, returned HTTP 200 after
+the initial deployment on 2026-12-12. Verify it again after each deployment.
 
 For manual deployment, run the workflow from the Actions tab with `main`
 selected. Check the deployment job and the actual public URL. A dispatch from
