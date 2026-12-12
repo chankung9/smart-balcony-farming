@@ -3,6 +3,17 @@
 **Status:** Draft for Review | **Approval:** Pending | **Document Type:** Business Planning
 
 Copy each section into a separate issue if approved. No issue or application has been submitted.
+Issue priority and workflow status are planning metadata, not authorization to
+contact anyone, spend funds, change engineering scope, or submit an application.
+
+| ID | Priority | Status |
+|---|---|---|
+| F01 | P0 | Ready |
+| F02 | P0 | Ready |
+| F03 | P1 | Ready |
+| F04 | P1 | Blocked by F01 and F02 |
+| F05 | P1 | Blocked by F01–F04 |
+| F06 | P2 | Backlog; funding and site approval required |
 
 ## F01 · Verify depa S2 obligations
 Owner — founder · Target 2026-12-18
@@ -33,3 +44,8 @@ Owner — authorized applicant · Depends on F01–F04 · Target 2027-02-10
 Owner — engineer and grower · After funding and site approval
 - [ ] Apply [field protocol](PILOT.md) and report denominators, unknowns and incidents.
 - [ ] Record expand, repeat or stop decision with reasons.
+
+F01–F06 remain business-planning work packages. External contact, financial
+commitments, funding applications, purchases, and field deployment each require
+separate project-owner authorization. Pilot criteria are Proposed Business
+Validation Criteria, not engineering acceptance criteria.

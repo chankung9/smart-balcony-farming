@@ -8,24 +8,33 @@ procurement authorization, confirmed funding, or authorization to apply.
 Hardware purchases, field deployment, external outreach, financial commitments,
 and funding applications require separate approval.
 
-The THB 300,000 total project budget, six-month pilot, up to three partner
-sites, 10 monitoring points, two growing cycles, depa Digital Startup Fund S2
-as primary target, and Round 2 in January–February 2027 as the target application
-are proposed assumptions, not approved commitments. Eligibility, deadlines,
-funding terms and amounts must be verified before any authorized application.
+## Owner decisions
 
-**Alignment for owner review:** The proposed external grower pilot and
-THB 300,000 resource budget extend beyond the current single-balcony project
-context and its provisional THB 1,000–3,000 initial planning range. The proposed
-field expansion thresholds do not replace the project's TBD engineering
-acceptance criteria or milestone and safety gates. These differences require
-owner review; this module does not change the existing scope or ADRs.
-The [field protocol](PILOT.md) also calls a case where delivery occurred but
-the system reported none a "missed delivery"; the terminology and intended
-metric need owner review before use.
+The following owner decisions define the boundary for this planning module;
+they do not approve funding, purchases, field work, applications, or changes
+to engineering scope:
 
-The funding register's check date and funding terms are claims from the supplied
-draft, not independently verified by this integration.
+- **F-D01 — Separate Funding Scope:** Keep the existing Engineering POC scope
+  and budget baseline unchanged, with no funding-related engineering
+  requirements. Treat the funded pilot as a separate proposal: THB 300,000,
+  six months, up to three partner sites, up to 10 monitoring points and a
+  target of two growing cycles, subject to funding, feasibility and separate
+  approval. It does not supersede existing decisions or approved scope.
+- **F-D02 — Pilot Validation Criteria:** Classify pilot criteria in
+  [PILOT.md](PILOT.md) as Proposed Business Validation Criteria, not mandatory
+  engineering acceptance criteria unless separately approved.
+- **F-D03 — Evidence Classification:** Use True Positive, True Negative,
+  False Positive, False Negative and Unknown as defined in [PILOT.md](PILOT.md).
+  Keep actual delivery outcomes, system classifications, insufficient
+  evidence and unavailable independent ground truth distinct.
+
+The proposed THB 300,000 budget, six-month duration, up to three sites, 10
+monitoring points, two growing cycles, depa Digital Startup Fund S2 as primary
+target, and Round 2 in January–February 2027 as target application remain
+business-planning assumptions. Approval is Pending. Eligibility, deadlines,
+official terms, and eligible amounts have not been independently verified and
+must be checked against official program sources before any authorized
+application.
 
 **Draft for review · 2026-12-12 · Thailand**
 Decision requested — authorize preparation for depa S2 round 2, subject to company, location and financing terms. No funding, purchase, partner commitment or field deployment is assumed.
@@ -46,6 +55,6 @@ The first question for a grower is simple. When the controller reports a waterin
 
 The [repository overview](../../README.md) dated 2026-12-10 reports a Go backend, virtual node and dashboard, with no hardware purchased or firmware implemented at that date. Check for changes before submission. The [roadmap](../project/ROADMAP.md) dated 2026-12-03 is a draft. Use its review criteria and verify actual completion separately.
 
-The available Project Source, “Bangkok balcony garden dashboard.png”, illustrates a user experience. Its demo readings provide no field evidence. No dated decision log was available in Project Sources. Reconcile this draft with the latest [architecture decisions](../decisions/) and owner approvals before adoption.
+The available Project Source, “Bangkok balcony garden dashboard.png”, illustrates a user experience. Its demo readings provide no field evidence. Existing [architecture decisions](../decisions/) remain unchanged; this funding plan does not create engineering requirements.
 
 Keep identities, site coordinates, contracts, grant credentials, raw photos and bank records outside the public repository. Publish only authorized, de-identified summaries. Record source checks with dates and update this snapshot when terms change.

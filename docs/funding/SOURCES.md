@@ -2,7 +2,7 @@
 
 **Status:** Draft for Review | **Approval:** Pending | **Document Type:** Business Planning
 
-These are published ceilings or typical investment sizes. Confirm the current call, eligible costs and signed terms before committing funds. Dates use Thailand local calendar days.
+The program terms, amounts, eligibility statements, investment sizes, and deadlines below are claims in the supplied planning draft; they have not been independently verified for this review. Confirm each current call and its official deadline, eligibility, eligible costs, and signed terms directly with the program before relying on it. Dates use Thailand local calendar days. This register does not authorize outreach, commitments, or an application.
 
 | Route | Published terms and timing | Decision for this project |
 |---|---|---|
