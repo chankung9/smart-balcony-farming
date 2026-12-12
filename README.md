@@ -104,6 +104,18 @@ Milestones remain open until their recorded exit criteria are met. See
 - [Architecture decision records](docs/decisions/)
 - [Open engineering research issues](https://github.com/chankung9/smart-balcony-farming/issues)
 
+### Funding & Partnerships
+
+These are draft business plans, pending approval; they do not change project scope
+or authorize purchases, field deployments, funding applications, or commitments.
+
+- [Funding Strategy](docs/funding/README.md)
+- [Funding Opportunities](docs/funding/SOURCES.md)
+- [Grant Proposal](docs/funding/PROPOSAL.th.md)
+- [Pilot Validation](docs/funding/PILOT.md)
+- [Budget Planning](docs/funding/budget.csv)
+- [Partnership Development](docs/funding/PARTNERS.th.md)
+
 ## Safety notice
 
 This repository is not an installation or wiring guide. Keep water physically
