@@ -20,7 +20,7 @@ em{color:#0762bf;font-style:normal}
 p{color:#425970;margin:12px 0 24px;max-width:490px}
 .row{justify-content:flex-start;flex-wrap:wrap;gap:24px}
 .link{border-bottom:1px solid;font-size:15px}
-.pic{position:relative;aspect-ratio:1.05;background:url(../images/hero-banner.png) center/cover no-repeat;border-radius:32px}
+.pic{position:relative;aspect-ratio:1.05;background:#d7edff;border-radius:32px}
 .meter{position:absolute;bottom:5%;left:5%;background:#ffffffee;box-shadow:0 8px 35px #102d5430;border-radius:18px;padding:6px 13px;font-size:13px}
 .meter strong{font: bold 30px Arial}
 .meter svg{margin-left:20px}
