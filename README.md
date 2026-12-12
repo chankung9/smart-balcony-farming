@@ -80,6 +80,8 @@ Milestones remain open until their recorded exit criteria are met. See
 
 ## Repository navigation
 
+- [Partner recruitment landing page](web/landing-page/README.md) (standalone,
+  simulated dashboard and review-only application form; deployment pending).
 - [Stage 1 backend foundation](docs/architecture/STAGE1_BACKEND.md)
 - [Stage 2–3 backend data and virtual node](docs/architecture/STAGE2_3_BACKEND_NODE.md)
 - [Stage 4 management API and dashboard](docs/architecture/STAGE4_MANAGEMENT_DASHBOARD.md)
