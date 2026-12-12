@@ -1,7 +1,7 @@
 # Partner recruitment landing page
 
 This standalone, Thai-language page invites agricultural partners to discuss
-potential collaboration. It is based on the approved V1.15 HTML. Its farm
+potential collaboration. It is based on the approved V1.18 HTML. Its farm
 dashboard uses simulated data only; it is not connected to the management
 dashboard or IoT infrastructure. The application form is **review only**:
 it neither sends nor stores the entered information. The two-day response
@@ -35,9 +35,10 @@ replace one without checking alignment at desktop and mobile sizes.
 ## Animation
 
 The SVG paths and overlay use the original 1254-by-1254 coordinate space.
-JavaScript animates packets along the paths and pauses on mouse hover, when
-the document is hidden, or when requested with touch or keyboard. Reduced
-motion starts paused. Scroll reveal animations are disabled for reduced motion.
+SVG animation moves packets along the paths; JavaScript pauses it on mouse
+hover, when the document is hidden, or when requested with touch or keyboard.
+Reduced motion starts paused. Scroll reveal animations are disabled for
+reduced motion.
 
 ## GitHub Pages
 
