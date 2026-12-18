@@ -94,3 +94,12 @@ footer{flex-wrap:wrap}}
 .network{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pic:focus-visible{outline:4px solid #095cb6;outline-offset:4px}
 #playIcon{position:absolute;bottom:5%;right:5%;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#062f52e6;color:white;font:bold 15px Arial;border:1px solid #ffffffa0}
+
+/* Partner application status and consent */
+.form-mode,.privacy-note{font-size:14px;line-height:1.6}
+.form-honeypot,#consent-panel[hidden]{display:none!important}
+.consent{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.6}
+.consent input{flex:0 0 auto;width:auto;margin:4px 0 0;padding:0;accent-color:#095cb6}
+#partner-form button:disabled{opacity:.65;cursor:not-allowed;transform:none}
+#partner-form output[data-state=error]{color:#9c2525}
+#partner-form output[data-state=success]{color:#156442}
