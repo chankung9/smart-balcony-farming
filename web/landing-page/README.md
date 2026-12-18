@@ -5,7 +5,7 @@ potential collaboration. It is based on the approved V1.18 HTML. Its farm
 dashboard uses simulated data only; it is not connected to the management
 dashboard or IoT infrastructure. The application form supports real submissions through Formspree when a public
 form ID is configured in the production Cloudflare Pages build. Without the
-ID, including GitHub Pages and non-main previews, it remains **review only**
+ID, including the Cloudflare development preview, it remains **review only**
 with no transmission or storage. The two-day response commitment applies
 after an application is actually received.
 
@@ -52,14 +52,18 @@ are not a replacement for the live acceptance check below.
 
 ## Cloudflare Pages (selected production hosting)
 
-Create a new Cloudflare Pages project linked to
-`chankung9/smart-balcony-farming` (do not change the portfolio project).
+Cloudflare Pages is now the sole selected landing-page host, linked to
+`chankung9/smart-balcony-farming` (the portfolio project remains separate).
 Use these settings:
 
 | Setting | Value |
 | --- | --- |
 | Framework preset | None |
 | Production branch | main |
+| Production URL | https://smart-balcony-farming.pages.dev/ |
+| Preview branch | develop only |
+| Development URL | https://develop.smart-balcony-farming.pages.dev/ |
+| Preview environment variables | No FORMSPREE_FORM_ID |
 | Root directory | web/landing-page |
 | Build command | sh build-cloudflare.sh |
 | Build output directory | dist |
@@ -68,7 +72,8 @@ Use these settings:
 The build copies **only** index.html and assets into dist. No backend, npm
 dependencies, or database are deployed. The production form is disabled when
 the variable is absent and branch previews remain review-only even if the ID
-is configured. The generated ID is public, not a secret; never commit an API
+is configured. The generated ID is public, not a secret; keep it configured only in the
+production environment and never commit an API
 key, password, recipient address, or submitted data.
 
 ### Formspree setup and launch gate
@@ -94,9 +99,10 @@ key, password, recipient address, or submitted data.
    provider rejection and mobile/keyboard operation. A success response is
    provider acceptance, not proof of email delivery; timeout is unconfirmed.
    There is no automatic retry or server-side idempotency.
-6. Only after the live acceptance check designate the Cloudflare URL as the
-   canonical recruitment URL. Keep the old GitHub Pages URL review-only until
-   a separate redirect/retirement decision is approved.
+6. Cloudflare is the selected production host. A synthetic application was
+   accepted and observed in the Formspree inbox on 2026-12-18; email delivery
+   remains unconfirmed. Before marketing the site, confirm notification
+   delivery and the owner’s data handling arrangements.
 
 Official documentation:
 - https://developers.cloudflare.com/pages/framework-guides/deploy-anything/
@@ -105,31 +111,44 @@ Official documentation:
 - https://help.formspree.io/articles/building-your-form/submit-forms-with-javascript-ajax
 - https://help.formspree.io/articles/form-and-project-settings/restrict-to-domain
 
-## GitHub Pages (existing review-only site)
+## Development and release workflow
 
-The `Deploy partner landing page` workflow runs on changes to this directory
-or the workflow on `main`, and can also be started with `workflow_dispatch`
-on `main`. It stages only `index.html` and `assets/`; this README and the rest
-of the repository are not published. It uses GitHub's Pages artifact and
-deployment actions with a `github-pages` environment.
+Owner decision (2026-12-18): use the existing Cloudflare Pages project for
+both development and production, without buying a custom domain for now.
+The branch preview `develop` is the development site; `main` is the production
+source. Cloudflare's preview branch control includes only `develop`;
+automatic production deployments remain enabled. The preview environment has
+no Formspree ID, and the build script independently refuses to inject one on
+any non-main branch.
 
-An administrator must first verify that enabling Pages will not replace an
-existing deployment, then select **GitHub Actions** as the Pages source in
-repository settings. The public URL,
-`https://chankung9.github.io/smart-balcony-farming/`, returned HTTP 200 after
-the initial deployment on 2026-12-12. Verify it again after each deployment.
+- Land frontend development work on `develop` for review.
+- Verify the development alias and review-only form mode (no real data).
+- Promote approved changes from `develop` to `main` through a pull request.
+  Integrate any main changes into develop as needed; do not overwrite
+  unrelated backend work.
+- Check production build logs and the live form mode after the release.
 
-For manual deployment, run the workflow from the Actions tab with `main`
-selected. Check the deployment job and the actual public URL. A dispatch from
-another branch does not deploy.
+Cloudflare preview URLs are public unless access control is separately
+configured. Cloudflare applies a no-index response header to previews by
+default; this is not authentication. Do not submit real personal data on a
+development or preview page.
+
+## GitHub Pages retired
+
+On 2026-12-18 the previous GitHub Pages deployment workflow was manually
+disabled and the site was unpublished. The old public URL
+`https://chankung9.github.io/smart-balcony-farming/` was observed returning
+404. The GitHub repository remains the source of truth; other CI workflows
+and the portfolio repository were not changed. Do not re-enable the old
+deployment workflow. Its obsolete workflow file is removed by this change.
 
 ## Rollback
 
-Revert the offending landing-page commit through the normal pull-request and
-branch-protection process, merge the revert to `main`, and monitor the
-resulting Pages workflow. Confirm the public URL serves the restored version.
-If the workflow itself must be reverted, confirm Pages settings and trigger an
-appropriate approved deployment; do not replace an unrelated Pages site.
+For development, revert the offending frontend change on `develop` and
+verify the resulting Cloudflare preview. For production, roll back to a
+known-good Cloudflare production deployment or revert through a reviewed
+pull request to `main` and verify the public page and form mode. Do not
+restore GitHub Pages as a rollback mechanism.
 
 ## Limitations and operations
 

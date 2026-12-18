@@ -81,8 +81,10 @@ Milestones remain open until their recorded exit criteria are met. See
 ## Repository navigation
 
 - [Partner recruitment landing page](web/landing-page/README.md) (standalone,
-  simulated dashboard; Cloudflare Pages/Formspree submission integration requires owner configuration and live verification;
-  [existing review-only site](https://chankung9.github.io/smart-balcony-farming/)).
+  simulated dashboard; [development preview (develop)](https://develop.smart-balcony-farming.pages.dev/)
+  and [production (main)](https://smart-balcony-farming.pages.dev/), both on Cloudflare Pages.
+  The former GitHub Pages host was retired. Production Formspree inbox receipt was
+  verified; email notification delivery remains unconfirmed).
 - [Stage 1 backend foundation](docs/architecture/STAGE1_BACKEND.md)
 - [Stage 2–3 backend data and virtual node](docs/architecture/STAGE2_3_BACKEND_NODE.md)
 - [Stage 4 management API and dashboard](docs/architecture/STAGE4_MANAGEMENT_DASHBOARD.md)
