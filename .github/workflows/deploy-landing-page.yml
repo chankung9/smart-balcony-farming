@@ -2,7 +2,7 @@ name: Deploy partner landing page
 
 on:
   push:
-    branches: [main]
+    branches: [develop]
     paths:
       - web/landing-page/**
       - .github/workflows/deploy-landing-page.yml
@@ -17,20 +17,27 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare public files
+      - name: Prepare development-only public files
+        env:
+          CF_PAGES_BRANCH: develop
+          FORMSPREE_FORM_ID: ''
         run: |
-          mkdir -p _site
-          cp web/landing-page/index.html _site/
-          cp -R web/landing-page/assets _site/assets
+          sh web/landing-page/build-cloudflare.sh
+          mv web/landing-page/dist _site
+          sed -i 's|<meta charset=utf-8>|<meta charset=utf-8><meta name="robots" content="noindex, nofollow">|' _site/index.html
+          sed -i 's|<title>|<title>Development • |' _site/index.html
+          grep -F 'window.SMART_FARM_FORM_ID = "";' _site/assets/js/form-config.js
+          grep -F 'name="robots" content="noindex, nofollow"' _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
   deploy:
+    if: github.ref == 'refs/heads/develop'
     needs: build
     runs-on: ubuntu-latest
     permissions:

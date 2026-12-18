@@ -52,8 +52,9 @@ are not a replacement for the live acceptance check below.
 
 ## Cloudflare Pages (selected production hosting)
 
-Create a new Cloudflare Pages project linked to
-`chankung9/smart-balcony-farming` (do not change the portfolio project).
+The production Cloudflare Pages project is linked to
+`chankung9/smart-balcony-farming` (the portfolio project is separate).
+Production URL: https://smart-balcony-farming.pages.dev/.
 Use these settings:
 
 | Setting | Value |
@@ -94,9 +95,10 @@ key, password, recipient address, or submitted data.
    provider rejection and mobile/keyboard operation. A success response is
    provider acceptance, not proof of email delivery; timeout is unconfirmed.
    There is no automatic retry or server-side idempotency.
-6. Only after the live acceptance check designate the Cloudflare URL as the
-   canonical recruitment URL. Keep the old GitHub Pages URL review-only until
-   a separate redirect/retirement decision is approved.
+6. Cloudflare is the selected production host; GitHub Pages is retained for
+   public development/review only. The synthetic production submission was
+   received in Formspree on 2026-12-18; notification email delivery still
+   requires confirmation. No custom domain has been purchased.
 
 Official documentation:
 - https://developers.cloudflare.com/pages/framework-guides/deploy-anything/
@@ -105,31 +107,38 @@ Official documentation:
 - https://help.formspree.io/articles/building-your-form/submit-forms-with-javascript-ajax
 - https://help.formspree.io/articles/form-and-project-settings/restrict-to-domain
 
-## GitHub Pages (existing review-only site)
+## GitHub Pages (development environment)
 
-The `Deploy partner landing page` workflow runs on changes to this directory
-or the workflow on `main`, and can also be started with `workflow_dispatch`
-on `main`. It stages only `index.html` and `assets/`; this README and the rest
-of the repository are not published. It uses GitHub's Pages artifact and
-deployment actions with a `github-pages` environment.
+The public development/review URL is
+[GitHub Pages](https://chankung9.github.io/smart-balcony-farming/).
+Frontend changes should be reviewed in `develop` first and promoted to
+`main` through a pull request when approved for production. Do not use this
+branch convention to change the existing backend and IoT release processes.
 
-An administrator must first verify that enabling Pages will not replace an
-existing deployment, then select **GitHub Actions** as the Pages source in
-repository settings. The public URL,
-`https://chankung9.github.io/smart-balcony-farming/`, returned HTTP 200 after
-the initial deployment on 2026-12-12. Verify it again after each deployment.
+The `Deploy partner landing page` workflow triggers on changes to the landing
+page or workflow on `develop`. Manual dispatch must also select `develop`.
+Both build and deployment jobs explicitly require that branch. The workflow
+stages only index.html/assets with an empty form ID, adds a development
+page title and a noindex/nofollow directive, and verifies those safeguards
+before uploading the artifact. This is a public test website, not a private
+environment; the search indexing directive is not access control. Never
+enter real applicant information there.
 
-For manual deployment, run the workflow from the Actions tab with `main`
-selected. Check the deployment job and the actual public URL. A dispatch from
-another branch does not deploy.
+Keep GitHub Pages configured to use GitHub Actions; its `github-pages`
+deployment environment must permit only `develop`. Verify the Actions job
+and the published URL after each development deployment. The production
+URL is [Cloudflare Pages](https://smart-balcony-farming.pages.dev/), built from
+`main`; no custom domain is required. Cloudflare branch previews remain
+review-only if enabled.
 
 ## Rollback
 
-Revert the offending landing-page commit through the normal pull-request and
-branch-protection process, merge the revert to `main`, and monitor the
-resulting Pages workflow. Confirm the public URL serves the restored version.
-If the workflow itself must be reverted, confirm Pages settings and trigger an
-appropriate approved deployment; do not replace an unrelated Pages site.
+For development, revert the offending change on `develop` through a
+reviewed pull request, then confirm the resulting GitHub Pages deployment.
+For production, revert the offending change on `main` through a reviewed
+pull request or restore a known-good Cloudflare deployment. Verify the
+served page and form mode independently. Do not replace an unrelated Pages
+site.
 
 ## Limitations and operations
 
